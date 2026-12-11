@@ -4,7 +4,8 @@
 # Script under test: scripts/hooks/remind-commit-msg.sh
 # Contract:
 #   stdin  : the PreToolUse payload (JSON)
-#   stdout : `{}` when it has nothing to say, else ONE JSON object whose only key is systemMessage
+#   stdout : `{}` when it has nothing to say, else ONE JSON object whose only key is
+#            hookSpecificOutput {hookEventName: PreToolUse, additionalContext: ...}
 #   exit   : always 0
 #
 # The assertion that matters most is test_never_emits_a_permission_decision. The rest are about
@@ -155,14 +156,25 @@ test_never_emits_a_permission_decision() {
     esac
 }
 
-test_output_is_one_line_with_only_system_message() {
+test_output_is_one_line_of_additional_context() {
     run_hook 'git commit -m \"fix: x\"'
     local lines
     lines="$(printf '%s\n' "$OUT" | wc -l | tr -d ' ')"
     assertEquals 'exactly one line' '1' "$lines"
     case "$OUT" in
-        '{"systemMessage":"'*'"}') ;;
-        *) fail "output should be one {\"systemMessage\":\"...\"} object; got: $OUT" ;;
+        '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"'*'"}}') ;;
+        *) fail "output should be one hookSpecificOutput.additionalContext object; got: $OUT" ;;
+    esac
+}
+
+test_never_emits_a_system_message() {
+    # Issue #223: systemMessage is shown to the USER, not given to the agent. This reminder is
+    # written for the agent, so in systemMessage it flooded the user's view on every commit and
+    # was never documented to reach the model at all.
+    run_hook 'git commit -m \"fix: x\"'
+    case "$OUT" in
+        *systemMessage*) fail "the agent-facing reminder must not go to systemMessage; got: $OUT" ;;
+        *) ;;
     esac
 }
 
@@ -176,8 +188,8 @@ test_output_parses_as_json() {
         return 0
     fi
     run_hook 'git commit -m \"fix: x\"'
-    printf '%s' "$OUT" | "$py" -c 'import json,sys; d=json.load(sys.stdin); assert list(d.keys())==["systemMessage"], d.keys()'
-    assertEquals 'output should parse as JSON with only systemMessage' 0 $?
+    printf '%s' "$OUT" | "$py" -c 'import json,sys; d=json.load(sys.stdin); assert list(d.keys())==["hookSpecificOutput"], d.keys(); h=d["hookSpecificOutput"]; assert sorted(h.keys())==["additionalContext","hookEventName"], h.keys(); assert h["hookEventName"]=="PreToolUse"; assert "tp-commit-msg" in h["additionalContext"]'
+    assertEquals 'output should parse as JSON with only hookSpecificOutput.additionalContext' 0 $?
 }
 
 test_quiet_output_also_parses_as_json() {

@@ -30,11 +30,22 @@
 #
 # 2. NEVER emit `permissionDecision`. Returning `"allow"` would suppress the user's own permission
 #    prompt for EVERY git commit -- a hook that quietly grants permission is far worse than no
-#    hook. Emitting only `systemMessage` leaves the normal permission flow untouched. Plain text is
-#    not an option either: for PreToolUse, non-JSON stdout goes to the debug log only.
+#    hook. Plain text is not an option either: for PreToolUse, non-JSON stdout goes to the debug
+#    log only.
+#
+# 3. Use `hookSpecificOutput.additionalContext`, NOT `systemMessage` (issue #223). The reader of
+#    this reminder is the agent. `systemMessage` is a warning shown to the USER -- it printed the
+#    whole reminder as "PreToolUse:Bash says: ..." on every commit, and nothing documents it ever
+#    reaching the model. `additionalContext` is the channel that goes into the agent's context,
+#    and it carries no permission decision either.
+#
+#    Timing consequence: for PreToolUse, Claude Code delivers `additionalContext` next to the
+#    tool RESULT. By the time the agent reads this, the commit has already run -- so the wording
+#    asks it to check the commit just made and amend it, instead of pretending it is "before".
 #
 # Contract: reads the PreToolUse payload (JSON) on stdin; prints `{}` when it has nothing to say,
-# otherwise one JSON object whose only key is `systemMessage`; always exits 0.
+# otherwise one JSON object whose only key is `hookSpecificOutput`, holding `hookEventName` and
+# `additionalContext`; always exits 0.
 
 set -uo pipefail
 
@@ -85,5 +96,5 @@ done <<< "$clauses"
 
 # One line on purpose: the value is a JSON string, so every newline has to be a literal \n escape.
 # A heredoc with real newlines would produce invalid JSON.
-printf '%s' '{"systemMessage":"turbo-plugin-git-svn:偵測到即將執行 `git commit`。\n\n`tp-commit-msg` 標了 proactive,但沒有任何機制保證它被載入——請先套用它再提交(這段提醒不會擋下指令)。\n\n最常被跳過的一步是「沿用這個 repo 既有的 type 慣例」,先看過再決定:\n    git log --no-merges --format=%s -n 20\n\nsubject 格式是 `<type>: <祈使描述>`;skill 不限制用哪個 type,而是要求跟著 repo 現有慣例走。\n\n另外檢查:不要寫 git SHA、不要寫只有本地才有意義的識別碼(需求 / 計畫 / 任務代號),整條訊息語言一致,動機不明顯時在 body 交代為什麼。"}'
+printf '%s' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"turbo-plugin-git-svn:剛才的 Bash 呼叫包含 `git commit`。\n\n`tp-commit-msg` 標了 proactive,但沒有任何機制保證它被載入。如果這次提交前沒有套用它,現在對照它檢查剛寫的 commit 訊息;不符合就用 `git commit --amend` 修正(只限還沒推送的 commit)。這段提醒不會擋下指令。\n\n最常被跳過的一步是「沿用這個 repo 既有的 type 慣例」,先看過再決定:\n    git log --no-merges --format=%s -n 20\n\nsubject 格式是 `<type>: <祈使描述>`;skill 不限制用哪個 type,而是要求跟著 repo 現有慣例走。\n\n另外檢查:不要寫 git SHA、不要寫只有本地才有意義的識別碼(需求 / 計畫 / 任務代號),整條訊息語言一致,動機不明顯時在 body 交代為什麼。"}}'
 exit 0
