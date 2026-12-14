@@ -184,9 +184,14 @@ description 是**給機器做路由的中繼資料**，body 才是給 agent 讀�
   > ① plugin 的 `hooks.json` 事件要包在頂層 `hooks` 鍵底下(`{"description": ..., "hooks": {"PreToolUse": [...]}}`);
   > 寫成事件直接放頂層**不會報錯,只會靜默不載入**。
   > ② hook 腳本放 `scripts/hooks/`(不是 `hooks/`,那裡只放 `hooks.json`);測試放 `tests/unit/scripts/hooks/`。
-  > ③ PreToolUse 若只是要給 agent 一段訊息,輸出**只含 `systemMessage` 的 JSON**,**絕不要帶
+  > ③ PreToolUse 若只是要給 agent 一段訊息,輸出
+  > `{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"…"}}`,**絕不要帶
   > `permissionDecision`**——回 `"allow"` 等於替使用者放行該工具的每一次呼叫,是在權限設定上開洞;
   > 而純文字 stdout 對 PreToolUse 只會進 debug log,等於沒說。沒話要說時印 `{}`。
+  > **不要用 `systemMessage` 對 agent 說話**:它是顯示給**使用者**看的警示,寫給 agent 的指示放在那裡
+  > 只會每次洗使用者的畫面,文件也沒說它會進 agent 的 context(issue #223)。`systemMessage` 只留給
+  > 讀者本來就是使用者的訊息(例如 SessionStart 提示跑 `/tp-setup`)。另外注意:PreToolUse 的
+  > `additionalContext` 是**跟工具結果一起**送到 agent 的,agent 讀到時指令已經跑完,措辭要照這個時序寫。
 
 ### Cross-platform script 約定
 
