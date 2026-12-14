@@ -2,6 +2,13 @@
 
 本檔記錄 turbo-plugin-git-svn 的版本變更,格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)。
 
+## [0.9.5](https://github.com/Bryant-Tang/turbo-plugins-claude/compare/turbo-plugin-git-svn--v0.9.4...turbo-plugin-git-svn--v0.9.5) (2026-12-14)
+
+
+### Fixed
+
+* **git-svn:** commit 提醒改走 additionalContext，不再每次洗使用者的畫面 ([1d05858](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/1d05858015f54115d9b5fc0ad2a79381767dc110)), closes [#223](https://github.com/Bryant-Tang/turbo-plugins-claude/issues/223)
+
 ## [0.9.4](https://github.com/Bryant-Tang/turbo-plugins-claude/compare/turbo-plugin-git-svn--v0.9.3...turbo-plugin-git-svn--v0.9.4) (2026-11-20)
 
 
