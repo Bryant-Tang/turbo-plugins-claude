@@ -1,5 +1,5 @@
 {
-  "description": "turbo-plugin-git-svn 給 Codex 的 hook 宣告(Claude Code 讀的是同目錄的 hooks.json)。內容與 hooks.json 相同,只多了 commandWindows:Codex 在 Windows 上用 cmd.exe 跑 hook 指令,PATH 上的 bash 通常不是 Git Bash(沒有,或是 WSL 的 System32\\bash.exe),所以 Windows 改用 PowerShell 與 Git for Windows 的 bash.exe 的完整路徑。兩者皆 advisory。",
+  "description": "turbo-plugin-git-svn 給 Codex 的 hook 宣告(Claude Code 讀的是同目錄的 hooks.json)。內容與 hooks.json 相同,只多了 commandWindows:Codex 在 Windows 上用使用者的 shell(通常是 PowerShell,沒有時才是 cmd.exe)跑 hook 指令,PATH 上的 bash 通常不是 Git Bash(沒有,或是 WSL 的 System32\\bash.exe)。所以 SessionStart 改用 PowerShell,commit 提醒改由 PATH 上的 git 叫它自己附的 bash(git -c alias...=!bash);兩者都以不加引號的指令名開頭,PowerShell、cmd、Git Bash 都看得懂。兩者皆 advisory。",
   "hooks": {
     "SessionStart": [
       {
@@ -21,7 +21,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/remind-commit-msg.sh\"",
-            "commandWindows": "\"%ProgramFiles%\\Git\\bin\\bash.exe\" \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/remind-commit-msg.sh\"",
+            "commandWindows": "git -c alias.tp-remind-commit-msg=\"!bash\" tp-remind-commit-msg \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/remind-commit-msg.sh\"",
             "timeout": 10
           }
         ]
