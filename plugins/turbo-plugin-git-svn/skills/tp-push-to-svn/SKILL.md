@@ -8,6 +8,8 @@ allowed-tools: Bash, Read, Glob, Grep, AskUserQuestion
 
 # tp-push-to-svn
 
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問。安裝路徑就是本檔往上兩層的目錄。
+
 ## Purpose
 
 把本地 git working branch 的新 commits push 上 SVN。SVN message body 由 prepare 腳本**確定性鎖定**為這次推送範圍內**所有非-merge commit 的 subject 條列**(`- ` 開頭、無 hash、無 commit-type 過濾);跨多個來源分支時(例如把 main 併進分支後再推),body 會自動**按來源分支分組**、各組冠上 `【<分支名>】` 標題,目前分支排最前;來源取自**當初那顆 merge commit 的標題**,任何一顆判定不出來源就整份改回平坦條列(錯的分組比沒有分組更糟——SVN 紀錄是永久的)。agent 只負責寫一行 **title**。body 經 temp 檔交付給 commit 腳本自行組合(title + 換行 + 鎖定 body,中間不空行),agent 無法竄改 body。

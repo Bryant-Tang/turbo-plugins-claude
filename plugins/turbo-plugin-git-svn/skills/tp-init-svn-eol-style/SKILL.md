@@ -8,6 +8,8 @@ allowed-tools: Bash, Read, Glob, Grep, AskUserQuestion
 
 # tp-init-svn-eol-style
 
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問。安裝路徑就是本檔往上兩層的目錄。
+
 ## Purpose
 
 把 **`svn:eol-style=native`** 補到 SVN 上**已經存在**的文字檔上，讓行尾的分工變成跟

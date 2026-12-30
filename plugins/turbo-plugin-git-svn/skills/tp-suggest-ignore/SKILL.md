@@ -8,6 +8,8 @@ allowed-tools: Bash, Read, Edit, Glob, Grep, AskUserQuestion
 
 # suggest-ignore
 
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問。安裝路徑就是本檔往上兩層的目錄。
+
 ## Purpose
 
 Single entry point for managing `.gitignore`, plus interactive analysis that can un-track files from SVN, in a turbo-plugin project. (svn:ignore is not user-managed: the bridge keeps a fixed `svn:ignore=.git` internally — everything else is decided by `.gitignore` + the push scripts' `git check-ignore` filter.)
