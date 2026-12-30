@@ -97,7 +97,11 @@ codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
 - **Windows 一律用 PowerShell 跑 `.ps1`**，理由同 Codex。
 - **sandbox**：Cursor 預設只允許寫專案資料夾與暫存目錄、網路預設拒絕，寫入 `.git` / SVN 或需要連線的步驟要讓 agent
   在 sandbox 外執行；這個核准不取代 SVN 寫入前的確認。
-- **沒有 `AskUserQuestion`**：同 Codex，問完就結束這一輪等回答。
+- **確認畫面可以用 Cursor 的 `AskQuestion`**：Codex 的 SVN 寫入確認只能用文字，Cursor（Grok Build）的 `AskQuestion` 實測會
+  等使用者點選，所以允許用它；只有使用者選了確認那一項才算同意，略過、關閉或「continue with the information you
+  already have」都不寫入 SVN。模型沒有這個工具時，同 Codex 用文字問完就結束這一輪。
+- **電腦上也裝了 Claude Code 版的話，skill 清單會出現兩份**（`cache/turbo-plugins-claude/...` 是 Claude Code 裝的、
+  `local/...` 是這份），要選 `local/...` 那份。
 - Cursor 版 manifest 的版本由 release-please 第三筆 `extra-files` 一起更新；`tests/unit/codex-manifest.test.sh` 守住接線。
 
 ## Worktree 模型（git ↔ SVN 橋接）

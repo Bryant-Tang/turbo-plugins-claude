@@ -62,7 +62,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/get-push-preflight.sh" --branch <name> [--re
    - 這裡沒有任何「一定要放在 `branches/` 底下」的強制:URL 給什麼就建在哪,漏掉 `branches` 也照建,
      而且 **SVN 的歷史是永久的**。所以下一步的確認一定要把完整 URL 原樣寫出來給使用者看。
 2. `AskUserQuestion` 明示風險:「這會建立一個**永久** SVN 路徑 `<url>`(SVN 路徑建立後無法刪除)。若建立過程後段失敗,該 SVN 路徑可能已經留下,可由**重跑首推** idempotent 接續(偵測到既有路徑→checkout,不重複建立);本機 git 端(分支/worktree)失敗會自動 rollback。確認建立?」
-   > **SVN 寫入前的關卡(任何 agent 都一樣)**:問完就**結束這一輪**,等使用者明確選了才往下。沒有 `AskUserQuestion` 的 agent 用一般訊息把問題與選項原文列出來,不要用提問工具(見 `assets/agent-compat.md`)。**沒有回答、回答對不上選項、或只是「好」「繼續」這類沒指明選項的話,都不算同意**——再問一次。就算你還是用了提問工具,也只有工具回傳**使用者選了確認那一項**才算;略過、取消、關閉、逾時、預設值、「已送出」「已接受」,或「continue with the information you already have」這類沒有選項內容的回傳,一律當成**沒有同意**,不要寫入 SVN。
+   > **SVN 寫入前的關卡(任何 agent 都一樣)**:問完就**結束這一輪**,等使用者明確選了才往下。沒有 `AskUserQuestion` 的 agent 用一般訊息把問題與選項原文列出來,不要用提問工具;**唯一的例外是 Cursor(Grok Build)的 `AskQuestion`**,它會等使用者點選,可以用(見 `assets/agent-compat.md`)。**沒有回答、回答對不上選項、或只是「好」「繼續」這類沒指明選項的話,都不算同意**——再問一次。就算你還是用了提問工具,也只有工具回傳**使用者選了確認那一項**才算;略過、取消、關閉、逾時、預設值、「已送出」「已接受」,或「continue with the information you already have」這類沒有選項內容的回傳,一律當成**沒有同意**,不要寫入 SVN。
    - **取消** → 結束 skill,不建任何東西。
    - **確認** → 依執行路由跑 New-RemoteBridge(**PowerShell 用單破折號參數**):
      ```powershell
@@ -165,7 +165,7 @@ prepare 輸出含 `BODY` 與 `FILES` 兩段。agent 在此**只做內部準備�
        所以一直沒人發現,直到這次剛好動到它。
      **不要自己決定要不要拿掉那個標記**——那等於替使用者斷定一個檔案不是 binary。把選擇交給 Step 4。
 2. **`AskUserQuestion`**:把**完整 SVN message 預覽放進 `question` 本身**(**不要**先用純文字把預覽印一次、再用「以上 / 上方」帶過;**不洩漏內部術語**):
-   > **SVN 寫入前的關卡(任何 agent 都一樣)**:問完就**結束這一輪**,等使用者明確選了才往下。沒有 `AskUserQuestion` 的 agent 用一般訊息把問題與選項原文列出來,不要用提問工具(見 `assets/agent-compat.md`)。**沒有回答、回答對不上選項、或只是「好」「繼續」這類沒指明選項的話,都不算同意**——再問一次。就算你還是用了提問工具,也只有工具回傳**使用者選了確認那一項**才算;略過、取消、關閉、逾時、預設值、「已送出」「已接受」,或「continue with the information you already have」這類沒有選項內容的回傳,一律當成**沒有同意**,不要寫入 SVN。
+   > **SVN 寫入前的關卡(任何 agent 都一樣)**:問完就**結束這一輪**,等使用者明確選了才往下。沒有 `AskUserQuestion` 的 agent 用一般訊息把問題與選項原文列出來,不要用提問工具;**唯一的例外是 Cursor(Grok Build)的 `AskQuestion`**,它會等使用者點選,可以用(見 `assets/agent-compat.md`)。**沒有回答、回答對不上選項、或只是「好」「繼續」這類沒指明選項的話,都不算同意**——再問一次。就算你還是用了提問工具,也只有工具回傳**使用者選了確認那一項**才算;略過、取消、關閉、逾時、預設值、「已送出」「已接受」,或「continue with the information you already have」這類沒有選項內容的回傳,一律當成**沒有同意**,不要寫入 SVN。
    - `question`:
 
      ```

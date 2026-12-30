@@ -45,16 +45,21 @@ SKILL 寫「`AskUserQuestion`:…」的地方,是要**問使用者並等他回�
 - 問題與選項照 SKILL 的原文,選項照 SKILL 寫的順序編號。**問完就結束這一輪,等使用者回覆。**
 - **不可以自己替使用者選**,也不可以把「沒有回答」當成同意。使用者的回答對不上任何選項時,再問一次,不要猜。
 
-**SVN 寫入前的確認一律用一般訊息列出選項,不要用提問工具。** 這指的是會寫入 SVN 的步驟:建立 SVN 路徑、推送、
+**SVN 寫入前的確認用一般訊息列出選項,不要用提問工具;唯一的例外是 Cursor(Grok Build)的 `AskQuestion`。** 這指的是會寫入 SVN 的步驟:建立 SVN 路徑、推送、
 遷移、設定 eol-style、從 SVN 移除檔案。SVN 的寫入是永久的,問題存在的唯一目的就是讓人在寫入前擋得住,所以只走
 已經實測過的方式:用一般訊息列出問題與選項,然後結束這一輪;只有使用者在**下一則訊息**明確選了確認才往下做。
 理由是這些 agent 的提問工具都不保證會等:Codex 的 `request_user_input_async` 送出後立刻回傳 `{"accepted":true}`,
 而且畫面預選第一個選項;會等回答的 `request_user_input` 預設只有 Plan 模式能用;Cursor 的 `AskQuestion` 不是每個
 模型都有,被略過時還會回一句「continue with the information you already have」。
 
-實測也看過 agent 不照這條、照樣用了提問工具(Grok Build,2026-12-30)。所以 SKILL 的關卡另外寫明:**萬一用了
-提問工具,只有回傳內容是使用者選了確認那一項才算同意**;略過、取消、關閉、逾時、預設值、「已送出」「已接受」、
-「continue with the information you already have」都當成沒有同意,不寫入 SVN。
+**Cursor(Grok Build)的 `AskQuestion` 可以用在 SVN 寫入確認。** 2026-12-30 在 Windows 的 Grok Build 實測,它會等
+使用者點選才往下,而能點選的確認畫面比打字回覆好用。條件是:只有回傳內容是**使用者選了確認那一項**才算同意;略過、
+取消、關閉、逾時,或回傳「continue with the information you already have」,都當成**沒有同意**,不寫入 SVN,改用一般
+訊息再問一次。你的模型沒有 `AskQuestion` 時,照上面用一般訊息。
+
+SKILL 的每個寫入關卡也寫了同一條保險,以防其他 agent 照樣用了提問工具:只有回傳是使用者選了確認那一項才算同意;
+略過、取消、關閉、逾時、預設值、「已送出」「已接受」、「continue with the information you already have」都當成沒有
+同意,不寫入 SVN。
 
 **其他問題可以用你自己的提問工具**把選項做成可以點選的形式,但同樣問完就結束這一輪,不要把工具回報的「已送出」、
 「已接受」、略過、逾時或預設值當成使用者的回答。
