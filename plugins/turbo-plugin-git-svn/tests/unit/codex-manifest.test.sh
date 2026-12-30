@@ -51,12 +51,13 @@ test_codex_marketplace_lists_plugin() {
 }
 
 test_cursor_marketplace_lists_plugin() {
-    # Grok Build's "import GitHub repository" expects .cursor-plugin/marketplace.json at the repo
-    # root [per the Cursor plugin template]; importing this repo with only .claude-plugin/ showed nothing.
+    # Grok Build's "import GitHub repository" reads the DEFAULT branch only [a branch URL is ignored].
+    # Without this file it falls back to .claude-plugin/marketplace.json and lists every plugin,
+    # most of which do not work on Cursor; this file narrows the list to git-svn.
     grep -q '"./plugins/turbo-plugin-git-svn"' "$REPO_ROOT/.cursor-plugin/marketplace.json"
     assertTrue '.cursor-plugin/marketplace.json lists this plugin' $?
-    # Grok Build also shows the Claude Code marketplace installed on the same machine, and an
-    # import whose name matched it never appeared as its own section. Keep the names apart.
+    # Grok Build also shows the Claude Code marketplace installed on the same machine; imports
+    # under that same name never appeared as their own section. Keep the names apart.
     grep -q '"name": "turbo-plugins-claude"' "$REPO_ROOT/.cursor-plugin/marketplace.json"
     assertFalse '.cursor-plugin/marketplace.json does not reuse the Claude Code marketplace name' $?
 }
