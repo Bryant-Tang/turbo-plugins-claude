@@ -7,8 +7,9 @@ repo 從 `Bryant-Tang/turbo-plugins-claude` 改名為 `Bryant-Tang/turbo-plugins
 **舊的安裝不會自己變成新的**：Claude Code 與 Codex 都用 marketplace 名稱識別安裝，名稱一改，舊名稱底下的
 安裝就收不到更新了。每個人照自己用的 agent 做一次下面的步驟即可，之後照常更新。
 
-專案裡的 `.turbo-plugin/` 設定與各 plugin 產生的檔案都不用動；資料庫 plugin 的設定若需要調整，見
-`plugins/turbo-plugin-multi-environment-db/README.md` 的升級段落。
+專案裡的 `.turbo-plugin/` 設定與各 plugin 產生的檔案都不用動。資料庫 plugin 唯一的例外：`dbhub.local.toml`
+裡 `execute_sql` 寫了 `readonly = false` 或沒寫 `readonly` 的 source，新版會拒絕啟動，要先改好。細節見
+[multi-environment-db README 的「升級」段落](../plugins/turbo-plugin-multi-environment-db/README.md#升級)。
 
 ## Claude Code
 
