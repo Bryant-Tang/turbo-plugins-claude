@@ -86,6 +86,49 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
 3. 若裝了 `turbo-plugin-git-svn`，在專案目錄啟動 Claude session 後執行 `/tp-setup` 完成 bootstrap。
 4. 若裝了 `turbo-plugin-knowledge-placement`，在每個專案執行一次 `/tp-knowledge-placement-setup`，把判準寫進該專案的 `CLAUDE.md`。
 
+### 用 Codex 安裝
+
+`turbo-plugin-three-environment-db` 以外的 plugin 都支援 Codex（CLI 與桌面 App；Codex 的 VS Code 擴充套件不支援 plugin）。
+
+```
+codex plugin marketplace add Bryant-Tang/turbo-plugins-claude
+codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
+codex plugin add turbo-plugin-dotnet-framework@turbo-plugins-claude
+codex plugin add turbo-plugin-code-comment@turbo-plugins-claude
+codex plugin add turbo-plugin-knowledge-placement@turbo-plugins-claude
+codex plugin add turbo-plugin-feedback@turbo-plugins-claude
+```
+
+只裝需要的那幾行即可。**`turbo-plugin-feedback` 要自己裝**：Codex 沒有 plugin 相依機制，不會像 Claude Code 那樣自動帶上。
+
+### 用 Grok Build（Cursor）安裝
+
+支援的 plugin 同 Codex。**`turbo-plugin-feedback` 要自己裝**：Grok Build 沒有 plugin 相依機制。
+
+**從 GitHub 匯入（建議，免費方案可用）**：左側「自訂」→「新增市集」→「匯入 GitHub 儲存庫」，貼上
+`https://github.com/Bryant-Tang/turbo-plugins-claude`，在出現的「Turbo Plugins」區塊裡連接要用的 plugin。
+匯入只讀 `main`，貼分支網址也一樣；清單來自 repo 根的 `.cursor-plugin/marketplace.json`，只列有支援 Grok Build 的 plugin。
+
+**個人本機安裝**：不需要團隊方案，把要用的 plugin 資料夾放進 `~/.cursor/plugins/local/`，再執行
+**Developer: Reload Window** 或重開 Grok Build。下面以 `turbo-plugin-git-svn` 為例，其他 plugin 把資料夾名稱換掉即可。Windows（PowerShell）：
+
+```
+git clone https://github.com/Bryant-Tang/turbo-plugins-claude "$env:USERPROFILE\turbo-plugins-claude"
+New-Item -ItemType Directory "$env:USERPROFILE\.cursor\plugins\local" -Force | Out-Null
+Copy-Item -Recurse "$env:USERPROFILE\turbo-plugins-claude\plugins\turbo-plugin-git-svn" "$env:USERPROFILE\.cursor\plugins\local\"
+```
+
+macOS / Linux：
+
+```
+git clone https://github.com/Bryant-Tang/turbo-plugins-claude ~/turbo-plugins-claude
+mkdir -p ~/.cursor/plugins/local
+cp -R ~/turbo-plugins-claude/plugins/turbo-plugin-git-svn ~/.cursor/plugins/local/
+```
+
+更新時在 clone 下來的資料夾 `git pull`，刪掉 `~/.cursor/plugins/local/<plugin 資料夾>` 再複製一次。
+與 Claude Code 的差異見各 plugin README 的「在 Codex 與 Grok Build 上使用」（git-svn 是「在 Cursor 上使用」）。
+
 ## 更新
 
 1. 在 Claude Code 聊天視窗使用 `/plugin`

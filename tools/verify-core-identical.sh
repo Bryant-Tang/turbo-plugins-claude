@@ -59,8 +59,14 @@ shared_specs=(
 
 # Copies that do NOT live under plugins/<name>/, which the spec format above cannot express.
 # Format: <path from repo root>|<canonical path from repo root>
+#
+# assets/agent-compat.md is also here, not in shared_specs, because its canonical copy is NOT the
+# git-svn one: git-svn keeps its own, SVN-specific version [tested on real Codex / Grok Build], and
+# the plugins below share a generic one. Canonical = dotnet-framework.
 extra_copy_specs=(
   "tools/tests/lib/shunit2|plugins/turbo-plugin-git-svn/tests/lib/shunit2"
+  "plugins/turbo-plugin-feedback/assets/agent-compat.md|plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md"
+  "plugins/turbo-plugin-knowledge-placement/assets/agent-compat.md|plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md"
 )
 
 for spec in "${shared_specs[@]}"; do
@@ -129,6 +135,34 @@ else
     fi
   done <<< "$sources"
 fi
+
+# ── 3. Codex / Grok Build installability ────────────────────────────────────
+# Same check for the other two agents' marketplaces: every listed dir must carry that agent's
+# manifest. A missing one is not an error those agents report loudly -- the plugin just never shows.
+check_agent_mp() {
+  local mp="$1" manifest="$2" src dir name
+  [ -f "$mp" ] || return 0
+  while IFS= read -r src; do
+    [ -z "$src" ] && continue
+    dir="${src#./}"
+    if [ ! -d "$dir" ]; then
+      err "$mp source dir missing: $src"
+      continue
+    fi
+    if [ ! -f "$dir/$manifest" ]; then
+      err "$mp lists '$src' but it has no $manifest"
+      continue
+    fi
+    # The manifest's name must be the directory's: a copy-pasted manifest with a stale name makes
+    # the agent install it under the wrong plugin, again without saying so. First "name" key = the
+    # top-level one [author.name comes later in every manifest here].
+    name="$(grep -oE '"name"[[:space:]]*:[[:space:]]*"[^"]*"' "$dir/$manifest" | head -n 1 \
+      | sed -E 's/.*:[[:space:]]*"([^"]*)"/\1/')"
+    [ "$name" = "${dir##*/}" ] || err "$dir/$manifest has name '$name', expected '${dir##*/}'"
+  done <<< "$(grep -oE '"\./plugins/[^"]+"' "$mp" | tr -d '"')"
+}
+check_agent_mp ".agents/plugins/marketplace.json" ".codex-plugin/plugin.json"
+check_agent_mp ".cursor-plugin/marketplace.json" ".cursor-plugin/plugin.json"
 
 if [ "$fail" -ne 0 ]; then
   echo "verify-core-identical: FAILED" >&2

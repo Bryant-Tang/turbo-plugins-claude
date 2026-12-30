@@ -8,6 +8,8 @@ allowed-tools: Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion
 
 # tp-run-dotnet-framework
 
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex、Grok Build):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問、哪些步驟要在 sandbox 外執行。安裝路徑就是本檔往上兩層的目錄;本 plugin 的名稱是 `turbo-plugin-dotnet-framework`。
+
 ## Purpose
 
 給 agent 用的 VS 2022「Run」。你(agent)判斷要跑哪個 `.csproj`,把明確 target 傳給變薄的 `Start-Iis`
@@ -127,6 +129,7 @@ run 成功後,讀並遵循 `${CLAUDE_PLUGIN_ROOT}/assets/memory-save-back.md`:�
   - Windows + 無 Git Bash → 用 **PowerShell 工具**跑 `.ps1`。
   - Linux / macOS → 用 **Bash 工具**跑 `.sh`。
   Git Bash 偵測:依序檢查 `C:\Program Files\Git\bin\bash.exe`、`C:\Program Files (x86)\Git\bin\bash.exe`;都不存在再用 `where.exe bash`,但**排除** `System32\bash.exe`(那是 WSL,不是 Git Bash)。
+  **在 Codex、Grok Build 上**:Windows 一律用 PowerShell 跑 `.ps1`,不經過 Git Bash(理由見 `assets/agent-compat.md`;`.sh` 本來也只是轉呼叫 `.ps1`)。本 SKILL 會啟動 IIS Express 或主控台程式、停掉舊的 instance、查 `netstat`,在 sandbox 裡會失敗,**一律在 sandbox 外執行**。把 `applicationhost.config` 加進版控那一步要寫 `.git`,同樣在 sandbox 外,而且要先問、使用者明確同意才 commit。
 - **target 由你判斷、不靠 script 偵測**:要跑哪個 csproj 由你看 context / 記憶 / 必要時 `AskUserQuestion`;收到 `.sln` 報錯。
 - **設定檔缺就當場補,不要叫使用者先去跑設定指令**:`applicationhost.config` 的內容完全由 csproj 推導得出,
   沒有任何要問使用者的東西。要求先跑別的指令只會變成死路(舊版錯誤訊息叫人「開 Visual Studio 複製設定檔」,

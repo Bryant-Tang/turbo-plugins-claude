@@ -1,0 +1,18 @@
+{
+  "name": "turbo-plugin-git-svn",
+  "version": "0.9.5",
+  "description": "git↔SVN bridge 本機開發工具集（setup / pull / push / checkout-svn-branch / svn-log / merge / request-merge / suggest-ignore / commit-msg）。env-free 設計,集中設定於 .turbo-plugin/。",
+  "license": "MIT",
+  "repository": "https://github.com/Bryant-Tang/turbo-plugins-claude",
+  "author": {
+    "name": "Bryant Tang"
+  },
+  "skills": "./skills/",
+  "hooks": "./hooks/codex-hooks.json",
+  "interface": {
+    "displayName": "Turbo git-svn",
+    "shortDescription": "在本機用 git 開發，以 SVN 為儲存庫推送與拉取",
+    "developerName": "Bryant Tang",
+    "category": "Coding"
+  }
+}

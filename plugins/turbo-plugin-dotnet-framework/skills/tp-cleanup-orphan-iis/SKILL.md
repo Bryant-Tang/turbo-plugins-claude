@@ -8,6 +8,8 @@ allowed-tools: Bash, Read, Grep, AskUserQuestion
 
 # tp-cleanup-orphan-iis
 
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex、Grok Build):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問、哪些步驟要在 sandbox 外執行。安裝路徑就是本檔往上兩層的目錄;本 plugin 的名稱是 `turbo-plugin-dotnet-framework`。
+
 ## Purpose
 
 清除因 worktree rename / project 搬移留下的孤兒 IIS Express instance 與殘留的 per-launch 暫存檔。一次啟動會在 `%TEMP%` 留下三個同名不同副檔名的檔:`turbo-plugin-iis-<hash>.config`(渲染後的設定)、`.out.log` / `.err.log`(IIS Express 自己的輸出,啟動失敗時的錯誤原因就在裡面)。turbo-plugin 以 `<csproj-stem>-<sha256前8字元>` 格式命名 site,hash 改變後舊 process / 舊暫存檔不會自動清除(canonical applicationhost.config 跨 worktree 共用、執行時不被改,故**無** XML `<site>` 孤兒)。
@@ -106,6 +108,7 @@ Both `-RemoveSite` and `-RemoveAll` honor the same exit code contract. For the a
   - Windows + 無 Git Bash → 用 **PowerShell 工具**跑 `.ps1`。
   - Linux / macOS → 用 **Bash 工具**跑 `.sh`。
   Git Bash 偵測:依序檢查 `C:\Program Files\Git\bin\bash.exe`、`C:\Program Files (x86)\Git\bin\bash.exe`;都不存在再用 `where.exe bash`,但**排除** `System32\bash.exe`(那是 WSL,不是 Git Bash)。
+  **在 Codex、Grok Build 上**:Windows 一律用 PowerShell 跑 `.ps1`,不經過 Git Bash(理由見 `assets/agent-compat.md`;`.sh` 本來也只是轉呼叫 `.ps1`)。本 SKILL 會列出並停掉其他 IIS Express 程序,在 sandbox 裡會失敗,**一律在 sandbox 外執行**。停掉哪些只認使用者明確選的項目,沒回答或回答不明確就一個都不停。
 - **只處理 turbo-plugin 格式的 site name**(`<stem>-<8hex>`);script 本身已過濾,Skill 無需重複判斷。
 - **盡力判斷當前專案、能判斷就傳 `-Project`(KTD8)**:scoped 模式會排除該專案正在跑的活站台、避免誤殺,且只有 scoped 模式能用 `-RemoveAll`。**走無-project 是最後手段**——判斷不出時寧可先問使用者,別直接無-project。
 - **無-project 模式要警示活站台**:沒有當前專案時不帶 `-Project`,script 用通用樣式列舉但**拒 `-RemoveAll`**(無法分辨活站台);列出的站台全是正在跑的程序、**可能含你正在使用的**,只逐站台 `-RemoveSite` 清、每個都要使用者明確勾選,且刪前要警示(見 Step 2)。

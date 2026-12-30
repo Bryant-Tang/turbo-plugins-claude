@@ -8,6 +8,8 @@ allowed-tools: Read, Bash, Grep, Glob
 
 # tp-commit-msg
 
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問。安裝路徑就是本檔往上兩層的目錄。
+
 ## When to Use
 
 - 使用者要求「寫 commit message」「幫我寫提交訊息」或在 commit 前要求檢查訊息。

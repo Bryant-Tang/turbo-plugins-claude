@@ -8,6 +8,8 @@ allowed-tools: Bash, Read, Glob, Grep, AskUserQuestion
 
 # tp-push-to-svn
 
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問。安裝路徑就是本檔往上兩層的目錄。
+
 ## Purpose
 
 把本地 git working branch 的新 commits push 上 SVN。SVN message body 由 prepare 腳本**確定性鎖定**為這次推送範圍內**所有非-merge commit 的 subject 條列**(`- ` 開頭、無 hash、無 commit-type 過濾);跨多個來源分支時(例如把 main 併進分支後再推),body 會自動**按來源分支分組**、各組冠上 `【<分支名>】` 標題,目前分支排最前;來源取自**當初那顆 merge commit 的標題**,任何一顆判定不出來源就整份改回平坦條列(錯的分組比沒有分組更糟——SVN 紀錄是永久的)。agent 只負責寫一行 **title**。body 經 temp 檔交付給 commit 腳本自行組合(title + 換行 + 鎖定 body,中間不空行),agent 無法竄改 body。
@@ -60,6 +62,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/get-push-preflight.sh" --branch <name> [--re
    - 這裡沒有任何「一定要放在 `branches/` 底下」的強制:URL 給什麼就建在哪,漏掉 `branches` 也照建,
      而且 **SVN 的歷史是永久的**。所以下一步的確認一定要把完整 URL 原樣寫出來給使用者看。
 2. `AskUserQuestion` 明示風險:「這會建立一個**永久** SVN 路徑 `<url>`(SVN 路徑建立後無法刪除)。若建立過程後段失敗,該 SVN 路徑可能已經留下,可由**重跑首推** idempotent 接續(偵測到既有路徑→checkout,不重複建立);本機 git 端(分支/worktree)失敗會自動 rollback。確認建立?」
+   > **SVN 寫入前的關卡(任何 agent 都一樣)**:問完就**結束這一輪**,等使用者明確選了才往下。沒有 `AskUserQuestion` 的 agent 用一般訊息把問題與選項原文列出來,不要用提問工具;**唯一的例外是 Cursor(Grok Build)的 `AskQuestion`**,它會等使用者點選,可以用(見 `assets/agent-compat.md`)。**沒有回答、回答對不上選項、或只是「好」「繼續」這類沒指明選項的話,都不算同意**——再問一次。不管用的是哪個提問工具(包括 Claude Code 的 `AskUserQuestion`),都只有工具回傳**使用者選了確認那一項**才算;略過、取消、關閉、逾時、預設值、「已送出」「已接受」,或「continue with the information you already have」這類沒有選項內容的回傳,一律當成**沒有同意**,不要寫入 SVN。
    - **取消** → 結束 skill,不建任何東西。
    - **確認** → 依執行路由跑 New-RemoteBridge(**PowerShell 用單破折號參數**):
      ```powershell
@@ -162,6 +165,7 @@ prepare 輸出含 `BODY` 與 `FILES` 兩段。agent 在此**只做內部準備�
        所以一直沒人發現,直到這次剛好動到它。
      **不要自己決定要不要拿掉那個標記**——那等於替使用者斷定一個檔案不是 binary。把選擇交給 Step 4。
 2. **`AskUserQuestion`**:把**完整 SVN message 預覽放進 `question` 本身**(**不要**先用純文字把預覽印一次、再用「以上 / 上方」帶過;**不洩漏內部術語**):
+   > **SVN 寫入前的關卡(任何 agent 都一樣)**:問完就**結束這一輪**,等使用者明確選了才往下。沒有 `AskUserQuestion` 的 agent 用一般訊息把問題與選項原文列出來,不要用提問工具;**唯一的例外是 Cursor(Grok Build)的 `AskQuestion`**,它會等使用者點選,可以用(見 `assets/agent-compat.md`)。**沒有回答、回答對不上選項、或只是「好」「繼續」這類沒指明選項的話,都不算同意**——再問一次。不管用的是哪個提問工具(包括 Claude Code 的 `AskUserQuestion`),都只有工具回傳**使用者選了確認那一項**才算;略過、取消、關閉、逾時、預設值、「已送出」「已接受」,或「continue with the information you already have」這類沒有選項內容的回傳,一律當成**沒有同意**,不要寫入 SVN。
    - `question`:
 
      ```

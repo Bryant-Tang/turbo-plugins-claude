@@ -1,12 +1,14 @@
 ---
 name: tp-knowledge-placement-setup
-description: 'Inject the "where does this belong" criteria into a project''s CLAUDE.md: durable facts go to CLAUDE.md or docs/, current-only facts that a successor still needs go to agent memory as type project, machine-only facts go to memory as feedback/user, and gitignored files must stay regenerable. Run on request; you may SUGGEST it when a project has no such section, but **do NOT auto-trigger** -- it writes CLAUDE.md.'
+description: 'Inject the "where does this belong" criteria into a project''s CLAUDE.md (and AGENTS.md on Codex / Grok Build, or when the project already has one): durable facts go to CLAUDE.md or docs/, current-only facts that a successor still needs go to agent memory as type project, machine-only facts go to memory as feedback/user, and gitignored files must stay regenerable. Run on request; you may SUGGEST it when a project has no such section, but **do NOT auto-trigger** -- it writes CLAUDE.md.'
 argument-hint: 'optional: --project-root <path>'
 user-invocable: true
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion
 ---
 
 # tp-knowledge-placement-setup
+
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex、Grok Build):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問、哪些步驟要在 sandbox 外執行。安裝路徑就是本檔往上兩層的目錄;本 plugin 的名稱是 `turbo-plugin-knowledge-placement`。
 
 ## Purpose
 
@@ -39,6 +41,11 @@ Bash / PowerShell / Python / Node.js 做檔案操作。委派 subagent 時一併
 
 ## Decision Rules
 
+- **同一個區塊也要寫進 `AGENTS.md` 的兩種情況**:① 在 Codex、Grok Build 這類讀 `AGENTS.md`、不一定讀 `CLAUDE.md`
+  的 agent 上執行時;② 在 Claude Code 上執行、但專案根**已經有** `AGENTS.md` 時(表示團隊裡有人用那類 agent)。
+  兩個檔案寫的是**同一份** snippet、同一組標記、同樣 idempotent(已有就整段取代,不長出第二組);`CLAUDE.md` 照寫,
+  讓用 Claude Code 的同事也讀得到。`AGENTS.md` 不存在時同樣要先確認才建立。兩種情況都不符時**不要**新建 `AGENTS.md`。
+  Procedure 寫到「目標 `CLAUDE.md`」的每一處都套用這條,完成時告訴使用者兩個檔各做了什麼。
 - **只碰標記之間**。這是這支 skill 唯一會寫的區域。使用者在標記外寫的規範永遠保留。
 - **`CLAUDE.md` 不存在時要先確認**再建立。憑空在一個目錄建出 `CLAUDE.md` 是會被載入的行為,不該無聲發生。
 - **不要順手改別的 turbo-plugin 的區塊**(`turbo-plugin:begin base` 等)。那些由各自的 setup 維護,
@@ -48,6 +55,7 @@ Bash / PowerShell / Python / Node.js 做檔案操作。委派 subagent 時一併
 
 ## Completion Checks
 
+- 符合上面「也要寫進 `AGENTS.md`」的情況時,`AGENTS.md` 同樣含恰好一組標記,內容與 snippet 一致。
 - 目標 `CLAUDE.md` 含**恰好一組** `knowledge-placement` 標記(不是零組,也不是兩組)。
 - 標記之間的內容與 `assets/claudemd-knowledge-placement-snippet.md` 一致。
 - 標記外原有的內容逐字保留。
