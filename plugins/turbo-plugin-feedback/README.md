@@ -1,6 +1,6 @@
 # turbo-plugin-feedback
 
-把 turbo-plugin 的問題回報成 GitHub issue 的 skill。`Bryant-Tang/turbo-plugins` marketplace（名稱 `turbo-plugins-claude`）的獨立 plugin。
+把 turbo-plugin 的問題回報成 GitHub issue 的 skill。turbo-plugins marketplace 的獨立 plugin。
 
 **其它 turbo-plugin 都相依它**,所以你不需要單獨安裝——裝任何一個 turbo-plugin 都會一起帶到。
 
@@ -39,7 +39,7 @@ agent 從 plugin 內部原本**查不到**該往哪回報,也不知道回報前�
 
 ```
 /plugin marketplace add Bryant-Tang/turbo-plugins
-/plugin install turbo-plugin-feedback@turbo-plugins-claude
+/plugin install turbo-plugin-feedback@turbo-plugins
 ```
 
 ## 測試
