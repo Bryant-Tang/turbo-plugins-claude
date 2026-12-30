@@ -86,8 +86,8 @@ codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
 
 ## 在 Cursor 上使用
 
-同事用的是 Cursor 免費或個人方案，所以用個人本機安裝：把本資料夾放到 `~/.cursor/plugins/local/turbo-plugin-git-svn`，
-再執行 **Developer: Reload Window**（步驟見 repo 根 README）。腳本與 SVN 行為相同，agent 這一層的差異：
+同事用的是 Cursor（現名 Grok Build）免費或個人方案。安裝用「自訂 → 新增市集 → 匯入 GitHub 儲存庫」，或把本資料夾放到
+`~/.cursor/plugins/local/turbo-plugin-git-svn` 再執行 **Developer: Reload Window**（步驟見 repo 根 README）。腳本與 SVN 行為相同，agent 這一層的差異：
 
 - **呼叫 skill 跟 Claude Code 一樣用 `/`**：`/tp-setup`、`/tp-push-to-svn`。
 - **安裝路徑從 SKILL.md 的路徑推出**，規則同 Codex，見 [`assets/agent-compat.md`](assets/agent-compat.md)。
@@ -100,6 +100,7 @@ codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
 - **確認畫面可以用 Cursor 的 `AskQuestion`**：Codex 的 SVN 寫入確認只能用文字，Cursor（Grok Build）的 `AskQuestion` 實測會
   等使用者點選，所以允許用它；只有使用者選了確認那一項才算同意，略過、關閉或「continue with the information you
   already have」都不寫入 SVN。模型沒有這個工具時，同 Codex 用文字問完就結束這一輪。
+  **尚未實測：按略過或關掉提問框的情況。** 在確認之前，請直接點選項回答，不要略過或關掉提問框。
 - **電腦上也裝了 Claude Code 版的話，skill 清單會出現兩份**（`cache/turbo-plugins-claude/...` 是 Claude Code 裝的、
   `local/...` 是這份），要選 `local/...` 那份。
 - Cursor 版 manifest 的版本由 release-please 第三筆 `extra-files` 一起更新；`tests/unit/codex-manifest.test.sh` 守住接線。
