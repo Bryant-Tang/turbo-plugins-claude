@@ -45,6 +45,10 @@ SKILL 寫「`AskUserQuestion`:…」的地方,是要**問使用者並等他回�
 而且畫面預選第一個選項;會等回答的 `request_user_input` 預設只有 Plan 模式能用;Cursor 的 `AskQuestion` 不是每個
 模型都有,被略過時還會回一句「continue with the information you already have」。
 
+實測也看過 agent 不照這條、照樣用了提問工具(Grok Build,2026-12-30)。所以 SKILL 的關卡另外寫明:**萬一用了
+提問工具,只有回傳內容是使用者選了確認那一項才算同意**;略過、取消、關閉、逾時、預設值、「已送出」「已接受」、
+「continue with the information you already have」都當成沒有同意,不寫入 SVN。
+
 **其他問題可以用你自己的提問工具**把選項做成可以點選的形式,但同樣問完就結束這一輪,不要把工具回報的「已送出」、
 「已接受」、略過、逾時或預設值當成使用者的回答。
 
