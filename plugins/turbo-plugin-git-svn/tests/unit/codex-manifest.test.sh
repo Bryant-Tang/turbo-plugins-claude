@@ -38,7 +38,7 @@ test_cursor_hooks_file_is_cursor_format() {
     assertTrue 'hooks/cursor-hooks.json exists' "[ -f '$f' ]"
     grep -Eq '"version"[[:space:]]*:[[:space:]]*1' "$f"; assertTrue 'cursor-hooks.json declares version 1' $?
     # Cursor event keys are camelCase (sessionStart, preToolUse, ...); Claude Code's are PascalCase.
-    # Any capitalised key other than none at all means someone pasted the Claude Code shape in here.
+    # Any capitalised key means someone pasted the Claude Code shape in here.
     grep -Eq '"[A-Z][A-Za-z]*"[[:space:]]*:' "$f"; assertFalse 'no PascalCase (Claude Code) event keys in the Cursor file' $?
     # The manifest's pointer to this file is what keeps Cursor off hooks/hooks.json. It cannot be
     # asserted here: .cursor-plugin/plugin.json is inert (release-please output) and reading it
