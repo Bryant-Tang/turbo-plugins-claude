@@ -380,6 +380,11 @@ setup 之後、第一次 push 之前最該處理、也最容易被漏掉的一�
 
 ## Decision Rules
 
+- **`CLAUDE.md` 的 base 區塊也要寫進 `AGENTS.md` 的兩種情況**:① 在 Codex 這類讀 `AGENTS.md`、不讀 `CLAUDE.md`
+  的 agent 上執行時;② 在 Claude Code 上執行、但專案根**已經有** `AGENTS.md` 時(表示團隊裡有人用那類 agent)。
+  兩個檔案寫的是**同一個** base 區塊、同一組標記、同樣 idempotent(已有就整段取代,不長出第二組);`CLAUDE.md`
+  照寫,讓用 Claude Code 的同事也讀得到。兩種情況都不符時**不要**新建 `AGENTS.md`——在只用 Claude Code 的專案
+  裡憑空多一個檔,是使用者沒要求的變化。Phase 2 寫到「`CLAUDE.md` base」的每一處都套用這條。
 - **Case 偵測順序固定**(submodule → no .git → not main worktree → no .turbo-plugin → else),不要更改。
 - **case (a)/(b) 的 bridge bootstrap 委派 `Initialize-GitSvnBridge` 腳本** — agent 不再逐條下 git/svn 指令;
   `git init -b main` / 身分 throw / 空 commit / orphan bridge + `git clean` + plain `svn checkout` / 固定
@@ -454,6 +459,7 @@ setup 之後、第一次 push 之前最該處理、也最容易被漏掉的一�
   **各只有一組**(重跑沒有長出第二組)。
 - `git check-ignore` 對 `*.example.local.*` 範本回非零(**不**被忽略),對真正的 `*.local.*` 回零(被忽略)。
 - `CLAUDE.md` 含 `base` 標記區塊,且區塊開頭有「這中間由 turbo-plugin 產生、重跑會整段取代」那段自我說明。
+- 符合上面「也要寫進 `AGENTS.md`」的情況時,`AGENTS.md` 含同一個 `base` 標記區塊,而且只有一組。
 - **base 區塊裡沒有「這件事該寫在哪」那張表**——它屬於 `turbo-plugin-knowledge-placement`,由該 plugin
   自己的標記區塊維護。這裡出現一份就是兩個來源,而其中一個永遠不會被更新。
 - 專案根若存在未被追蹤的 `TODO.md`,**使用者已被明確告知它不再被 base 區塊忽略**,以及可以怎麼處理
