@@ -8,6 +8,12 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion
 
 # tp-export-handover
 
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex、Grok Build):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問、哪些步驟要在 sandbox 外執行。安裝路徑就是本檔往上兩層的目錄;本 plugin 的名稱是 `turbo-plugin-knowledge-placement`。
+
+> **目前只支援 Claude Code。** 這支 skill 讀的是 Claude Code 自己的記憶目錄與它的格式(`MEMORY.md` 索引、
+> frontmatter 的 `metadata.type`),Codex、Grok Build 沒有對應的東西。在其他 agent 上被叫到時,**不要**去找或猜
+> 別的記憶位置,也不要產出任何檔案:告訴使用者「交接匯出目前只支援 Claude Code」,然後結束這一輪。
+
 ## Purpose
 
 agent 記憶**不會跟著 repo 走**。換人、換機器,那些「只有現在成立、但接手的人需要知道」的事就消失了,

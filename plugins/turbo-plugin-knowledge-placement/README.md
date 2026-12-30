@@ -111,6 +111,17 @@ three-way merge、把衝突寫成 `.from-worktree` 就是 conflict file。與其
 - [`turbo-plugin-code-comment`](../turbo-plugin-code-comment/README.md) 講的是**註解**該怎麼寫,
   同樣是一套主張,但粒度與強制性都不同,所以**維持獨立**、只交叉引用。
 
+## 在 Codex 與 Grok Build 上使用
+
+本 plugin 也能裝在 Codex（CLI 與桌面 App）與 Grok Build（原 Cursor，個人本機安裝）上。安裝方式見 repo 根 README 的「用 Codex 安裝」與「用 Grok Build（Cursor）安裝」。
+通用的 agent 差異寫在 [`assets/agent-compat.md`](assets/agent-compat.md)（與 dotnet-framework、feedback 共用、逐字相同的一份）。目前只做到相容：
+
+- **`tp-knowledge-placement-setup`**：這兩個 agent 讀的是 `AGENTS.md`，所以在它們上面執行時，同一個標記區塊會寫進
+  `AGENTS.md`（`CLAUDE.md` 照寫）。在 Claude Code 上執行、但專案已經有 `AGENTS.md` 時也一樣。判準的內容本身沒改，
+  仍以 Claude Code 的載入方式與記憶分類撰寫。
+- **`tp-export-handover` 目前只支援 Claude Code**：它讀的是 Claude Code 的記憶目錄與格式，Codex、Grok Build 沒有對應的
+  東西。在那兩個 agent 上被叫到時，會說明只支援 Claude Code 然後停下，不會產出檔案。
+
 ## 測試
 
 ```powershell
