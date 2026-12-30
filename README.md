@@ -2,7 +2,7 @@
 
 Some Claude plugins that handle a .NET Framework Web + git↔SVN bridged dev process.
 
-這個 marketplace（安裝時的名稱是 `turbo-plugins-claude`）收納五個正交、各自獨立安裝的 plugin。只裝你需要的那塊：
+turbo-plugins 收納五個正交、各自獨立安裝的 plugin。只裝你需要的那塊：
 （第六個 `turbo-plugin-feedback` 是共用件，下面每一個都相依它，會自動一起裝上。）
 
 | Plugin | 用途 | 需要 setup? |
@@ -63,7 +63,7 @@ Some Claude plugins that handle a .NET Framework Web + git↔SVN bridged dev pro
     - 或手動編輯 `.claude/settings.json`
       ```json
       "extraKnownMarketplaces": {
-        "turbo-plugins-claude": {
+        "turbo-plugins": {
           "source": {
             "source": "git",
             "url": "https://github.com/Bryant-Tang/turbo-plugins.git"
@@ -74,11 +74,11 @@ Some Claude plugins that handle a .NET Framework Web + git↔SVN bridged dev pro
 2. 安裝需要的 plugin（在 `/plugin` 內搜尋下列名稱，選擇 scope 後安裝；或在 `enabledPlugins` 加對應條目）
       ```json
       "enabledPlugins": {
-        "turbo-plugin-git-svn@turbo-plugins-claude": true,
-        "turbo-plugin-dotnet-framework@turbo-plugins-claude": true,
-        "turbo-plugin-three-environment-db@turbo-plugins-claude": true,
-        "turbo-plugin-code-comment@turbo-plugins-claude": true,
-        "turbo-plugin-knowledge-placement@turbo-plugins-claude": true
+        "turbo-plugin-git-svn@turbo-plugins": true,
+        "turbo-plugin-dotnet-framework@turbo-plugins": true,
+        "turbo-plugin-three-environment-db@turbo-plugins": true,
+        "turbo-plugin-code-comment@turbo-plugins": true,
+        "turbo-plugin-knowledge-placement@turbo-plugins": true
       }
       ```
       `turbo-plugin-feedback` **不用列**——上面每一個都相依它，安裝時會自動帶上並一起啟用。
@@ -89,16 +89,13 @@ Some Claude plugins that handle a .NET Framework Web + git↔SVN bridged dev pro
 ## 更新
 
 1. 在 Claude Code 聊天視窗使用 `/plugin`
-1. 選擇 `Marketplaces` → `turbo-plugins-claude` → `Update marketplace`
+1. 選擇 `Marketplaces` → `turbo-plugins` → `Update marketplace`
 1. 選擇 `Installed`，對要更新的 plugin 選 `Update now`
 
 > plugin 更新依**版本號**（非 git commit）。每個 plugin 各自獨立版本化。
 
-> **repo 已從 `Bryant-Tang/turbo-plugins-claude` 改名為 `Bryant-Tang/turbo-plugins`。** marketplace 的名稱
-> 沒變，仍是 `turbo-plugins-claude`，所以 `enabledPlugins` 的 `<plugin>@turbo-plugins-claude` 不用改。
-> 用舊網址加入的安裝照樣能更新（GitHub 會把舊網址轉到新的 repo），不需要重新加入。
-> 想換成新網址的話：`/plugin marketplace remove turbo-plugins-claude` 後用新網址重新加入，再把 plugin 裝回來；
-> 設定檔的 `extraKnownMarketplaces` 也一起改成新網址，讓已登記的來源和設定一致。
+> **從 `turbo-plugins-claude` 升級**：repo 與 marketplace 都已改名為 `turbo-plugins`，舊的安裝要移除後重新加入一次，
+> 步驟見 [docs/upgrade-to-turbo-plugins.md](docs/upgrade-to-turbo-plugins.md)。
 
 ## 發版（維護者）
 
