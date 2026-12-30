@@ -49,8 +49,8 @@ SKILL 寫「`AskUserQuestion`:…」的地方,是要**問使用者並等他回�
 遷移、設定 eol-style、從 SVN 移除檔案。SVN 的寫入是永久的,問題存在的唯一目的就是讓人在寫入前擋得住,所以只走
 已經實測過的方式:用一般訊息列出問題與選項,然後結束這一輪;只有使用者在**下一則訊息**明確選了確認才往下做。
 理由是這些 agent 的提問工具都不保證會等:Codex 的 `request_user_input_async` 送出後立刻回傳 `{"accepted":true}`,
-而且畫面預選第一個選項;會等回答的 `request_user_input` 預設只有 Plan 模式能用;Cursor 的 `AskQuestion` 不是每個
-模型都有,被略過時還會回一句「continue with the information you already have」。
+而且畫面預選第一個選項;會等回答的 `request_user_input` 預設只有 Plan 模式能用。Cursor 的 `AskQuestion` 是例外(見下一段),但它
+不是每個模型都有,被略過時還會回一句「continue with the information you already have」,所以要照下一段的條件用。
 
 **Cursor(Grok Build)的 `AskQuestion` 可以用在 SVN 寫入確認。** 2026-12-30 在 Windows 的 Grok Build 實測,它會等
 使用者點選才往下,而能點選的確認畫面比打字回覆好用。條件是:只有回傳內容是**使用者選了確認那一項**才算同意;略過、
