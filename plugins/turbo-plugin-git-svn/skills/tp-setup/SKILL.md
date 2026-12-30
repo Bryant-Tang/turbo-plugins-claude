@@ -107,7 +107,7 @@ parse stdout 的 `ARGV_SAFE_FOR_UNICODE`:
 #### 1.3 Phase summary + override
 
 依 base 段「Case 偵測」的 Phase summary 規則:**平實白話**報告偵測到的**情境**(不是代號)+ 高階步驟,用
-`AskUserQuestion` 讓使用者「照偵測到的情境執行 / 改用其他情境 / 取消」。**對使用者一律用白話描述情境,絕不把
+`AskUserQuestion` 讓使用者「照偵測到的情境執行 / 改用其他情境 / 取消」。**這一問之後就是 SVN 寫入(checkout 之後會 commit `svn:ignore`),所以問完一律結束這一輪、等使用者明確選了才往下;沒有 `AskUserQuestion` 的 agent 用文字列出選項(見 `assets/agent-compat.md`),沒回答或回答不明確都不算同意。****對使用者一律用白話描述情境,絕不把
 「case (a)/(b)/(c)/(d)」這類內部代號丟給使用者**——使用者根本不知道那是什麼;各情境的白話說法見 base 段
 「Phase summary + override」的對照表(如偵測 (a) 講「全新的專案資料夾,將建立版控並接上 SVN」)。
 下列 `AskUserQuestion` 的選項標籤與「即將執行」描述都用白話,例如:
@@ -239,6 +239,7 @@ bridge bootstrap 的機械步驟(`git init` → 身分檢查 → 空 commit → 
    其它腳本一律不會自己建。agent:
    - 用 `AskUserQuestion` 以**白話**問兩件事(**不得**把 token 名丟給使用者),而且問句裡要**原樣寫出完整 URL**——
      URL 打錯時自動建會安靜地造出一個錯路徑,而 **SVN 上建出來的路徑是永久的,沒有真正的刪除**。
+     > **SVN 寫入前的關卡(任何 agent 都一樣)**:問完就**結束這一輪**,等使用者明確選了才往下。沒有 `AskUserQuestion` 的 agent 用一般訊息把問題與選項原文列出來(見 `assets/agent-compat.md`)。**沒有回答、回答對不上選項、或只是「好」「繼續」這類沒指明選項的話,都不算同意**——再問一次。
      1.「版本庫連得到,但裡面還沒有 `<url>` 這個位置。要幫你建嗎?」(**預設不建**;使用者也可能只是打錯字)
      2. 使用者要建、且 URL 是以 `/trunk` 結尾時,再問:「要不要一併建 `branches` 與 `tags`?」
         **這不是裝飾**:之後用本工具開分支是 `svn copy` 到 `branches/` 底下,而那個 `svn copy` 沒有帶
