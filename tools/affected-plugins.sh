@@ -88,12 +88,14 @@ input="$(cat)"
 #                                         actually ships. `docs/README.md` is not inert either: the
 #                                         match is on the whole path, not the basename.
 #
-#   plugins/<name>/CHANGELOG.md           Both are release-please's output, rewritten on every
-#   plugins/<name>/.claude-plugin/        Release PR. Neither is read by that plugin's suite. The
+#   plugins/<name>/CHANGELOG.md           All three are release-please's output, rewritten on every
+#   plugins/<name>/.claude-plugin/        Release PR. None is read by that plugin's suite. The
 #     plugin.json                         one thing that does read plugin.json -- marketplace
-#                                         installability, in tools/verify-core-identical.sh --
-#                                         lives in a job with no `needs: discover`, so it runs
-#                                         whatever this script answers.
+#   plugins/<name>/.codex-plugin/         installability, in tools/verify-core-identical.sh --
+#     plugin.json                         lives in a job with no `needs: discover`, so it runs
+#                                         whatever this script answers. The Codex manifest is
+#                                         bumped through its own `extra-files` entry, so it
+#                                         lands in the same Release PRs.
 #
 # The last two are why this exists at all. A Release PR's diff is exactly those three shapes: the
 # root manifest plus, per releasing plugin, its CHANGELOG.md and plugin.json. Attributing them
@@ -115,7 +117,7 @@ while IFS= read -r f; do
       name="${rest%%/*}"
       sub="${rest#*/}"
       case "$sub" in
-        CHANGELOG.md|.claude-plugin/plugin.json)
+        CHANGELOG.md|.claude-plugin/plugin.json|.codex-plugin/plugin.json)
           note "'$f' is release-please output (changelog / version); not attributing"
           saw_inert=1
           continue
