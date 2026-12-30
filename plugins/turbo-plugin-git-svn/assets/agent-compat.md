@@ -8,14 +8,28 @@
 SKILL 裡的每一條指令都用 `${CLAUDE_PLUGIN_ROOT}` 指到本 plugin 的安裝位置。Claude Code 會在載入 SKILL
 時自動替換,**Codex 不會**:原樣丟進 shell 會展開成空字串,變成 `bash "/scripts/xxx.sh"`,找不到檔案。
 
-- 本 plugin 的 SessionStart hook 會在 session 一開始告訴你安裝路徑(「turbo-plugin-git-svn 安裝在 …」)。
-  **執行任何指令前,先把 `${CLAUDE_PLUGIN_ROOT}` 換成那個路徑。**
-- **沒看到那段訊息就停下來,不要自己推測路徑。** 最常見的原因是 hook 還沒被信任:Codex 對新裝或更新過的
-  plugin hook 一律先跳過,直到使用者審核並信任(plugin 更新改到腳本時也要重新信任)。這時不要執行任何指令,
-  直接告訴使用者:「turbo-plugin-git-svn 的 hook 還沒被信任,我找不到腳本的位置。請在 Codex CLI 打 `/hooks`
-  (桌面 App 是 **Settings > Hooks**)信任它的兩個 hook,然後**開一個新的 session** 再叫我一次。」然後結束這一輪。
-  推測出來的路徑如果錯了,最好的情況是找不到檔案,最壞的情況是跑到別的版本的腳本,而這些腳本會寫入 SVN。
-- 讀 SKILL 提到的其他資產(例如 `${CLAUDE_PLUGIN_ROOT}/assets/repo-target.md`)也照同一個規則換。
+**安裝路徑從哪裡來**(只用 agent 環境**明確給你**的路徑,不要自己推測):
+
+1. **主要來源:SKILL.md 本身的路徑。** Codex 列出可用 skill 時會附上每支 `SKILL.md` 的完整路徑
+   (例如 `…/turbo-plugin-git-svn/<版本>/skills/tp-push-to-svn/SKILL.md`)。安裝路徑就是它**往上兩層**的目錄
+   (去掉 `skills/<skill 名稱>/SKILL.md`)。
+2. **輔助來源:SessionStart hook 的訊息**(「turbo-plugin-git-svn 安裝在 …」)。hook 沒被信任或在這台機器上
+   跑不起來時就不會有這段,所以不能只靠它。
+3. **執行任何指令前先確認推出來的位置真的是本 plugin**:`<安裝路徑>/assets/agent-compat.md` 與
+   `<安裝路徑>/scripts/build-svn-commit.sh` 兩個檔案都要存在(用你讀檔或列目錄的方式確認,不要執行它們)。
+   兩個來源都有、但指向不同位置時,以 SKILL.md 推出、且通過這個確認的那個為準,並告訴使用者兩者不一致。
+
+**兩個來源都沒有,或確認不通過,就停下來,不要猜。** 不要執行任何指令,直接告訴使用者:「我找不到
+turbo-plugin-git-svn 的安裝位置(看不到 skill 的檔案路徑,hook 也沒有回報;可能是 hook 還沒被信任,或在這台
+機器上執行失敗)。請在 Codex CLI 打 `/hooks`(桌面 App 是 **Settings > Hooks**)確認它的兩個 hook 已信任並開啟,
+然後**開一個新的對話**再叫我一次。」然後結束這一輪。推測出來的路徑如果錯了,最好的情況是找不到檔案,最壞的
+情況是跑到別的版本的腳本,而這些腳本會寫入 SVN。
+
+**路徑一律整段加引號。** 安裝路徑常在使用者資料夾底下,資料夾名稱可能有空格(例如 `C:/Users/<名字 姓氏>/…`)。
+換好之後整個腳本路徑要放在雙引號裡:`bash "<安裝路徑>/scripts/<name>.sh" …`,不是 `bash <安裝路徑>/…`。
+沒加引號時,shell 會在空格處把路徑切成兩個參數,找不到腳本。
+
+讀 SKILL 提到的其他資產(例如 `${CLAUDE_PLUGIN_ROOT}/assets/repo-target.md`)也照同一個規則換。
 
 ## `AskUserQuestion`:停下來問,等使用者回答
 
