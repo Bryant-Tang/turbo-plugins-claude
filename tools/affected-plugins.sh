@@ -98,7 +98,7 @@ input="$(cat)"
 #                                         entries, so they land in the same Release PRs.
 #
 # The last two are why this exists at all. A Release PR's diff is exactly those three shapes: the
-# root manifest plus, per releasing plugin, its CHANGELOG.md and plugin.json. Attributing them
+# root manifest plus, per releasing plugin, its CHANGELOG.md and plugin.json(s). Attributing them
 # dragged the full suite onto a diff containing no code whatsoever -- measured at 26, 27 and 26
 # minutes across three consecutive Release PRs -- and charged it again on every "Update branch".
 # Several plugins release together whenever a shared file changes, so it compounds.
