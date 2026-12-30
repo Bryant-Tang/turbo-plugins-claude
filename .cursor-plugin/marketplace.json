@@ -1,0 +1,16 @@
+{
+  "name": "turbo-plugins-claude",
+  "owner": {
+    "name": "Bryant Tang"
+  },
+  "metadata": {
+    "description": "Turbo plugins：目前只有 turbo-plugin-git-svn 支援 Grok Build（Cursor）"
+  },
+  "plugins": [
+    {
+      "name": "turbo-plugin-git-svn",
+      "source": "./plugins/turbo-plugin-git-svn",
+      "description": "git↔SVN bridge 本機開發工具集（setup / pull / push / checkout-svn-branch / svn-log / merge / request-merge / suggest-ignore / commit-msg）。"
+    }
+  ]
+}

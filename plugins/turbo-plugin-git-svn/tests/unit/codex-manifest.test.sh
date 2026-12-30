@@ -50,6 +50,13 @@ test_codex_marketplace_lists_plugin() {
     assertTrue '.agents/plugins/marketplace.json lists this plugin' $?
 }
 
+test_cursor_marketplace_lists_plugin() {
+    # Grok Build's "import GitHub repository" expects .cursor-plugin/marketplace.json at the repo
+    # root [per the Cursor plugin template]; importing this repo with only .claude-plugin/ showed nothing.
+    grep -q '"./plugins/turbo-plugin-git-svn"' "$REPO_ROOT/.cursor-plugin/marketplace.json"
+    assertTrue '.cursor-plugin/marketplace.json lists this plugin' $?
+}
+
 test_every_skill_points_to_agent_compat() {
     local f missing=''
     for f in "$PLUGIN_ROOT"/skills/*/SKILL.md; do
