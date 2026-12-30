@@ -113,7 +113,7 @@ const CONFIG_REL = '.turbo-plugin/dbhub.local.toml';
 const DATA_ENV = 'CLAUDE_PLUGIN_DATA';
 const DATA_FROM_ENV = Boolean(process.env[DATA_ENV]);
 const DATA_ROOT = path.resolve(process.env[DATA_ENV] ||
-    path.join(os.tmpdir(), `turbo-plugin-three-environment-db-${currentUserName()}`));
+    path.join(os.tmpdir(), `turbo-plugin-multi-environment-db-${currentUserName()}`));
 const DBHUB_BASE = path.join(DATA_ROOT, 'dbhub');
 const DBHUB_VERSION = DBHUB_SPEC.slice(DBHUB_SPEC.lastIndexOf('@') + 1);
 const INSTALL_DIR = path.join(DBHUB_BASE,

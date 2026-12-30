@@ -1,6 +1,6 @@
-# turbo-plugin-three-environment-db
+# turbo-plugin-multi-environment-db
 
-三環境 DB 開發輔助 plugin。turbo-plugins-claude marketplace 的獨立 plugin。
+多環境 DB 開發輔助 plugin。turbo-plugins-claude marketplace 的獨立 plugin。
 
 ## 內容
 
@@ -84,7 +84,7 @@
 >   等待的這個會接手自己裝。
 > - 新版本裝好後，同一個資料夾裡**其他版本**的 dbhub 會被刪掉（每版約兩百多個套件，不清會越積越多）。
 > - 沒有 `CLAUDE_PLUGIN_DATA` 時（例如手動跑啟動器），改裝在系統暫存資料夾底下的
->   `turbo-plugin-three-environment-db-<使用者名稱>/`。在 Linux / macOS 上這個資料夾必須是自己的、
+>   `turbo-plugin-multi-environment-db-<使用者名稱>/`。在 Linux / macOS 上這個資料夾必須是自己的、
 >   而且別的使用者不能寫入，否則啟動器拒絕使用（避免共用主機上別人先放好一份假的 dbhub 讓你執行）。
 > - 安裝記錄在 `${CLAUDE_PLUGIN_DATA}/dbhub/<版本>-mssql-<mssql 版本>.install.log`；安裝失敗時，啟動器會把最後幾行印到
 >   stderr（手動跑 `node <plugin>/scripts/start-dbhub.js <工作區> < /dev/null` 就看得到）。
@@ -186,7 +186,7 @@ branch 名。
 
 ```
 /plugin marketplace add <owner>/turbo-plugins-claude
-/plugin install turbo-plugin-three-environment-db@turbo-plugins-claude
+/plugin install turbo-plugin-multi-environment-db@turbo-plugins-claude
 ```
 
 ## 與其它 turbo-plugin 的關係

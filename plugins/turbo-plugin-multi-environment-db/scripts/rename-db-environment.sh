@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# turbo-plugin-three-environment-db: rename ONE database environment.
+# turbo-plugin-multi-environment-db: rename ONE database environment.
 #
 #   rename-db-environment.sh <from> <to> [--apply] [--sql-root <path>] [--root <path>]
 #

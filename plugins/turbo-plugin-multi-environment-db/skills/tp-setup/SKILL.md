@@ -1,16 +1,16 @@
 ---
 name: tp-setup
-description: 'Set up turbo-plugin-three-environment-db (dbhub / three database environments): shared base files, then the `dbhub.example.toml` template and a prompt to fill `dbhub.local.toml`. Run on explicit request; **do NOT auto-trigger**. Outside a git work tree it completes normally, skipping only one verification step; it never runs `git init`.'
+description: 'Set up turbo-plugin-multi-environment-db (dbhub / user-defined database environments): shared base files, then the `dbhub.example.toml` template and a prompt to fill `dbhub.local.toml`. Run on explicit request; **do NOT auto-trigger**. Outside a git work tree it completes normally, skipping only one verification step; it never runs `git init`.'
 argument-hint: ''
 user-invocable: true
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion
 ---
 
-# tp-setup（turbo-plugin-three-environment-db）
+# tp-setup（turbo-plugin-multi-environment-db）
 
 ## Purpose
 
-`turbo-plugin-three-environment-db` 的設定入口。流程兩層:
+`turbo-plugin-multi-environment-db` 的設定入口。流程兩層:
 
 1. **共用 base 段**(concern-neutral):pre-check + case 偵測 + 建 `.turbo-plugin/` 與共用檔骨架。見
    `${CLAUDE_PLUGIN_ROOT}/skills/tp-setup/assets/setup-base.md`,**先讀並執行該檔**。

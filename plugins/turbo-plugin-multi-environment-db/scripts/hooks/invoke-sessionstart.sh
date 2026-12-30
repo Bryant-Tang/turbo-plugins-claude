@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# turbo-plugin-three-environment-db SessionStart hook (advisory; dbhub branch only).
+# turbo-plugin-multi-environment-db SessionStart hook (advisory; dbhub branch only).
 # On Windows / Git Bash: delegate to the native PowerShell implementation.
 # On other platforms: run the slim native bash version.
 #
@@ -32,7 +32,7 @@ if [[ "$uname_s" =~ ^(MINGW|MSYS|CYGWIN) || "$uname_s" == "Windows_NT" ]]; then
     exit_code=$?
   fi
   if [[ $exit_code -ne 0 ]]; then
-    echo "turbo-plugin-three-environment-db invoke-sessionstart: powershell exited $exit_code" >&2
+    echo "turbo-plugin-multi-environment-db invoke-sessionstart: powershell exited $exit_code" >&2
   fi
   exit 0
 fi
@@ -109,7 +109,7 @@ add_note() { if [[ -n "$NOTES" ]]; then NOTES="$NOTES $1"; else NOTES="$1"; fi; 
 # case, so it is the one that has to say it. Gated on the db marker above, so a project that does
 # not use a database never sees it.
 if ! command -v node >/dev/null 2>&1; then
-  add_note "turbo-plugin-three-environment-db:這個專案有用到資料庫,但這台機器的 PATH 上找不到 node。tp-dbhub MCP server 是用 node 啟動的,所以它不會起來(在 /mcp 只會看到一個紅叉,沒有其它說明)。裝好 Node.js 之後重開 session 就好。"
+  add_note "turbo-plugin-multi-environment-db:這個專案有用到資料庫,但這台機器的 PATH 上找不到 node。tp-dbhub MCP server 是用 node 啟動的,所以它不會起來(在 /mcp 只會看到一個紅叉,沒有其它說明)。裝好 Node.js 之後重開 session 就好。"
 fi
 
 # dbhub branch: peer worktree + missing dbhub.local.toml -> Pattern B warning. Only meaningful
@@ -117,7 +117,7 @@ fi
 if [[ "$IN_GIT_REPO" == true ]] && ! test_is_main_worktree; then
   DBHUB_LOCAL="${MARKER_DIR}/dbhub.local.toml"
   if [[ ! -f "$DBHUB_LOCAL" ]]; then
-    add_note "turbo-plugin-three-environment-db:偵測到 Pattern B 啟動於 peer worktree,但缺少 .turbo-plugin/dbhub.local.toml。tp-dbhub MCP server 將無法啟動。若要使用 dbhub,請從主 worktree 複製 dbhub.local.toml,或結束 session 改到主 worktree 啟動(Pattern A)。Hybrid 警告:Pattern B 啟動後再用 EnterWorktree 切到別的 worktree 不會切換 MCP 連線(已鎖定原 peer)。"
+    add_note "turbo-plugin-multi-environment-db:偵測到 Pattern B 啟動於 peer worktree,但缺少 .turbo-plugin/dbhub.local.toml。tp-dbhub MCP server 將無法啟動。若要使用 dbhub,請從主 worktree 複製 dbhub.local.toml,或結束 session 改到主 worktree 啟動(Pattern A)。Hybrid 警告:Pattern B 啟動後再用 EnterWorktree 切到別的 worktree 不會切換 MCP 連線(已鎖定原 peer)。"
   fi
 fi
 

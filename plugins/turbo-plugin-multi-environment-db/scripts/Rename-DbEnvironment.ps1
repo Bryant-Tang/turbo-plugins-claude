@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-turbo-plugin-three-environment-db: rename ONE database environment.
+turbo-plugin-multi-environment-db: rename ONE database environment.
 
 .DESCRIPTION
 Renames <sql_root>/<From>/ to <sql_root>/<To>/ AND rewrites the environment name inside every

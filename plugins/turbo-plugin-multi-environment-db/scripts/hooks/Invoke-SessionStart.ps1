@@ -93,7 +93,7 @@ try {
     # in that case, so it is the one that has to say it. Gated on the db marker above, so a project
     # that does not use a database never sees it.
     if ($null -eq (Get-Command node -ErrorAction SilentlyContinue)) {
-        $notes += "turbo-plugin-three-environment-db: 這個專案有用到資料庫,但這台機器的 PATH 上找不到 node。" +
+        $notes += "turbo-plugin-multi-environment-db: 這個專案有用到資料庫,但這台機器的 PATH 上找不到 node。" +
                   "tp-dbhub MCP server 是用 node 啟動的,所以它不會起來(在 /mcp 只會看到一個紅叉,沒有其它說明)。" +
                   "裝好 Node.js 之後重開 session 就好。"
     }
@@ -103,7 +103,7 @@ try {
     if ($inGitRepo -and -not (Test-IsMainWorktree)) {
         $dbhubLocal = Join-Path $markerDir 'dbhub.local.toml'
         if (-not (Test-Path -LiteralPath $dbhubLocal -PathType Leaf)) {
-            $notes += "turbo-plugin-three-environment-db: 偵測到 Pattern B 啟動於 peer worktree,但缺少 `.turbo-plugin/dbhub.local.toml`。" + `
+            $notes += "turbo-plugin-multi-environment-db: 偵測到 Pattern B 啟動於 peer worktree,但缺少 `.turbo-plugin/dbhub.local.toml`。" + `
                 "tp-dbhub MCP server 將無法啟動。若要使用 dbhub,請從主 worktree 複製 `dbhub.local.toml` 過來,或結束 session 改到主 worktree 啟動(Pattern A)。" + `
                 "Hybrid 警告:Pattern B 啟動後再用 EnterWorktree 進別的 worktree 不會切換 MCP 連線(已鎖定原 peer)。"
         }
@@ -118,7 +118,7 @@ try {
     Emit-Json @{}
     exit 0
 } catch {
-    [Console]::Error.WriteLine("turbo-plugin-three-environment-db Invoke-SessionStart: $($_.Exception.Message)")
+    [Console]::Error.WriteLine("turbo-plugin-multi-environment-db Invoke-SessionStart: $($_.Exception.Message)")
     Emit-Json @{}
     exit 0
 }

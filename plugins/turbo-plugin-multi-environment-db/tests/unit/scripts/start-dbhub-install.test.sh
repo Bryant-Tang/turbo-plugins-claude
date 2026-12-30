@@ -217,7 +217,7 @@ test_temp_fallback_writable_by_others_is_refused() {
     mkdir -p "$TMPDIR"
     local user root
     user="$(node -e 'process.stdout.write(require("os").userInfo().username.replace(/[^A-Za-z0-9._-]/g,"_"))')"
-    root="$TMPDIR/turbo-plugin-three-environment-db-$user"
+    root="$TMPDIR/turbo-plugin-multi-environment-db-$user"
     mkdir -p "$root"
     chmod 777 "$root"
     launch; local rc=$?
@@ -240,7 +240,7 @@ test_temp_fallback_is_created_private() {
     unset TMPDIR
     grep -q '^FAKE-DBHUB ' "$WS/out"; assertTrue 'installed and ran from the fallback' $?
     local root
-    root="$(ls -d "$WS/tmp"/turbo-plugin-three-environment-db-* 2>/dev/null | head -1)"
+    root="$(ls -d "$WS/tmp"/turbo-plugin-multi-environment-db-* 2>/dev/null | head -1)"
     [ -n "$root" ]; assertTrue 'fallback directory is per user' $?
     [ -n "$(find "$root" -maxdepth 0 -perm -o+w 2>/dev/null)" ]; assertFalse 'not writable by others' $?
 }

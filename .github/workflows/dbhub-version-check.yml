@@ -1,7 +1,7 @@
 # dbhub-version-check
 #
-# turbo-plugin-three-environment-db pins the dbhub npm package to an exact version in
-# plugins/turbo-plugin-three-environment-db/scripts/start-dbhub.js (DBHUB_SPEC).
+# turbo-plugin-multi-environment-db pins the dbhub npm package to an exact version in
+# plugins/turbo-plugin-multi-environment-db/scripts/start-dbhub.js (DBHUB_SPEC).
 #
 # Pinning is deliberate: a floating tag trades "may go stale" for "may break one morning with no
 # diagnosis", and an MCP server that fails to start shows the user nothing but a red cross in /mcp
@@ -34,7 +34,7 @@ jobs:
         id: compare
         run: |
           set -euo pipefail
-          LAUNCHER='plugins/turbo-plugin-three-environment-db/scripts/start-dbhub.js'
+          LAUNCHER='plugins/turbo-plugin-multi-environment-db/scripts/start-dbhub.js'
           PKG='@bytebase/dbhub'
 
           # The pin lives in one place on purpose; read it rather than duplicating it here.
@@ -67,7 +67,7 @@ jobs:
           set -euo pipefail
           TITLE='chore(db): @bytebase/dbhub 有新版本'
           BODY=$(cat <<EOF
-          \`turbo-plugin-three-environment-db\` 釘住的 dbhub 版本落後了。
+          \`turbo-plugin-multi-environment-db\` 釘住的 dbhub 版本落後了。
 
           | | 版本 |
           |---|---|
@@ -76,7 +76,7 @@ jobs:
 
           **要升的話**：
 
-          1. 改 \`plugins/turbo-plugin-three-environment-db/scripts/start-dbhub.js\` 的 \`DBHUB_SPEC\`，並確認 \`DRIVER_SPECS\` 的 \`mssql\` 仍在新版 dbhub 宣告的版本範圍內
+          1. 改 \`plugins/turbo-plugin-multi-environment-db/scripts/start-dbhub.js\` 的 \`DBHUB_SPEC\`，並確認 \`DRIVER_SPECS\` 的 \`mssql\` 仍在新版 dbhub 宣告的版本範圍內
           2. 跑該 plugin 的 \`tests/Invoke-ScriptTests.ps1\` 與 \`tests/invoke-script-tests.sh\`
           3. **手動對真實資料庫起一次確認** — 測試斷言的是「會下什麼指令」，不驗 dbhub 自己的行為
 

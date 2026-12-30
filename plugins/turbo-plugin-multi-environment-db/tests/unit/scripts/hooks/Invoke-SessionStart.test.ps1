@@ -1,6 +1,6 @@
 ﻿# Invoke-SessionStart.test.ps1 (Pester 5)
 #
-# Script: plugins/turbo-plugin-three-environment-db/scripts/hooks/Invoke-SessionStart.ps1
+# Script: plugins/turbo-plugin-multi-environment-db/scripts/hooks/Invoke-SessionStart.ps1
 # Behavior: advisory dbhub-branch-only hook (always exit 0, never blocks the session):
 #   pre-check (1) — 非 git work tree → silent emit `{}`
 #   pre-check (2) — 在 git submodule → silent emit `{}`

@@ -1,6 +1,6 @@
 # Changelog
 
-本檔記錄 turbo-plugin-three-environment-db 的版本變更,格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)。
+本檔記錄 turbo-plugin-multi-environment-db（0.7.4 以前名為 turbo-plugin-three-environment-db）的版本變更,格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)。
 
 ## [0.7.4](https://github.com/Bryant-Tang/turbo-plugins-claude/compare/turbo-plugin-three-environment-db--v0.7.3...turbo-plugin-three-environment-db--v0.7.4) (2026-11-05)
 
