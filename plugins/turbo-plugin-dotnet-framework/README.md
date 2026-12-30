@@ -156,6 +156,23 @@ target**(糾錯閘:讓你確認操作的是不是對的專案);選擇若與記�
 用途是把你遇到的 turbo-plugin bug 或沉默失敗整理成 issue 送出，含**送進 public repo 前的消毒規則**。
 相依宣告不帶版本約束，理由見 `turbo-plugin-feedback/README.md`。
 
+## 在 Codex 與 Grok Build 上使用
+
+本 plugin 也能裝在 Codex（CLI 與桌面 App）與 Grok Build（原 Cursor，個人本機安裝）上。安裝方式見 repo 根 README 的「用 Codex 安裝」與「用 Grok Build（Cursor）安裝」。
+腳本與行為相同，差別只在 agent 這一層，細節寫在 [`assets/agent-compat.md`](assets/agent-compat.md)（與 feedback、knowledge-placement 共用、逐字相同的一份）：
+
+- **呼叫 skill**：Codex 用 `$tp-build-dotnet-framework`（或 `/skills`），Grok Build 與 Claude Code 一樣用 `/`。
+- **安裝路徑從 SKILL.md 的路徑推出**：`${CLAUDE_PLUGIN_ROOT}` 在這兩個 agent 上不會被替換。沒有 hook。
+- **Windows 一律用 PowerShell 跑 `.ps1`**：本 plugin 的 `.sh` 本來就只是轉呼叫 `.ps1`，而 Codex 的 Windows sandbox
+  讓 Git Bash 起不來。
+- **所有腳本都要在 sandbox 外執行**：build / publish 要連網還原套件、寫使用者資料夾的套件快取與專案外的發佈目錄，
+  run / stop / cleanup 要啟動或停掉 IIS Express 與主控台程式。各 SKILL 的「執行路由」寫了是哪些動作。
+  權限核准不取代 SKILL 的確認（TRUST_REQUIRED、要清掉哪些 IIS 程序、要不要 commit `applicationhost.config`）。
+- **`turbo-plugin-feedback` 要另外裝**：這兩個 agent 沒有 plugin 相依機制。
+- **待實測**：IIS Express 是常駐程式；Codex / Grok Build 在指令結束後會不會連它一起收掉，還沒在真機上確認過。
+- 這兩份 manifest 的版本由 release-please 的 `extra-files` 一起更新；接線由 `tools/tests/unit/agent-marketplaces.test.sh`
+  與 `tools/verify-core-identical.sh` 守住。
+
 ## 測試
 
 自動化測試套件（慣例佈局，CI 自動探索，新增此 plugin 零改 workflow）：
