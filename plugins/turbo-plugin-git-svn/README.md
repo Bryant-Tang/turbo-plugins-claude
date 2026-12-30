@@ -39,6 +39,31 @@ env-free 設計,集中設定於專案根的 `.turbo-plugin/`（與其它 turbo-p
 /plugin install turbo-plugin-git-svn@turbo-plugins-claude
 ```
 
+## 在 Codex 上使用
+
+本 plugin 也能裝在 Codex（CLI 與桌面 App）上，給團隊裡用 Codex 的人用。安裝：
+
+```
+codex plugin marketplace add Bryant-Tang/turbo-plugins-claude
+codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
+```
+
+腳本、測試、SVN 的行為完全相同，差別只在 agent 這一層：
+
+- **呼叫 skill 用 `$`**：`$tp-setup`、`$tp-push-to-svn`（或用 `/skills` 挑選），不是 `/tp-setup`。
+- **`${CLAUDE_PLUGIN_ROOT}` 不會被自動替換。** SKILL 裡的每一條指令都靠它找腳本。Codex 會把它當成 hook 的環境變數，
+  但不會替換 SKILL 內文，所以 SessionStart hook 在 Codex 上會額外告訴 agent 安裝路徑（只在 Codex 上；Claude Code
+  的輸出完全不變）。判斷依據是 Codex 會設 `PLUGIN_ROOT`、Claude Code 會設 `CLAUDECODE=1`。
+- **沒有 `AskUserQuestion`。** 每支 SKILL 開頭都指到 [`assets/agent-compat.md`](assets/agent-compat.md)，裡面規定
+  agent 要用一般訊息列出問題、**結束這一輪等使用者回答**，不可以自己替使用者選。會寫入 SVN 的步驟靠的就是這一關，
+  所以在 Codex 上第一次用之前，請先拿測試用的 SVN repo 確認它真的會停下來。
+- **`ExitWorktree` / `ListAgents` / `SendMessage` 是 Claude Code 專用工具**，Codex 上改成把狀況與指令交給使用者處理。
+- **`AGENTS.md`**：Codex 讀 `AGENTS.md` 而不是 `CLAUDE.md`。`/tp-setup` 在 Codex 上，或在專案根已經有 `AGENTS.md`
+  時，會把同一個 base 區塊同時寫進兩個檔案；兩者都沒有時不會新建 `AGENTS.md`。
+- Codex 版的 manifest 是 `.codex-plugin/plugin.json`，版本由 release-please 跟 `.claude-plugin/plugin.json` 一起更新
+  （`release-please-config.json` 的第二筆 `extra-files`）；marketplace 是 repo 根的 `.agents/plugins/marketplace.json`，
+  只列本 plugin。`tests/unit/codex-manifest.test.sh` 確保這幾處沒有斷掉。
+
 ## Worktree 模型（git ↔ SVN 橋接）
 
 `turbo-plugin-git-svn` 透過多個 git worktree 把 SVN 橋接職責拆開，全部收進主 worktree 內的 `.turbo-plugin/worktrees/`（整個 gitignored，於首次 `git worktree add` 前就先寫入 ignore 規則）：
