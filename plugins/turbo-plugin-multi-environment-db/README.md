@@ -87,6 +87,7 @@ production = true
 | `confirm` | `write` 環境執行前要不要先列出 SQL 等你確認 | `true` |
 
 - **預設最保守**：沒寫 `access` 就是連不到；沒寫 `confirm` 就是每次先問。
+- **`confirm` 是 agent 照 skill 遵守的規則，啟動器擋不了**（它只檢查值是不是 `true` / `false`）。真正擋住寫入的是 `access` 與下面的 `readonly`；不希望 agent 有機會直接寫，就不要設 `write`。
 - **哪個是 production 要明寫。** 新格式裡沒有任何環境標 `production = true` 時，`tp-db-management` 會停下來請你標，
   不會從名字或位置猜。字串陣列的舊寫法維持原本的規則：第一個可查、最後一個是 production、哪裡都不直接寫。
 - **寫入要兩把鑰匙**：這裡 `access = "write"`，而且 `dbhub.local.toml` 裡該 source 的 `execute_sql` 設成
