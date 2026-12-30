@@ -37,6 +37,35 @@ SKILL 寫「`AskUserQuestion`:…」的地方,是要**問使用者並等他回�
 - frontmatter 的 `allowed-tools` / `argument-hint` / `user-invocable` 是 Claude Code 的欄位,其他 agent
   會忽略,不影響執行。
 
+## 「執行路由」裡的 Bash 工具 / PowerShell 工具
+
+SKILL 的「執行路由」是照 Claude Code 的兩個 shell 工具寫的(Bash 工具跑 `.sh`、PowerShell 工具跑 `.ps1`)。
+只有一個 shell 的 agent 照**要跑哪一支腳本**來對應,判斷 Git Bash 的方式不變:
+
+- Linux / macOS → `bash "<安裝路徑>/scripts/<name>.sh" ...`
+- Windows + 有 Git Bash → 用 Git Bash 跑 `.sh`:`& "C:\Program Files\Git\bin\bash.exe" "<安裝路徑>/scripts/<name>.sh" ...`
+  (PowerShell 裡)。**不要**用 PATH 上的 `bash`,那常是 `System32\bash.exe`(WSL),會在 Linux 子系統裡跑、找不到 Windows 的 git / svn。
+- Windows + 沒有 Git Bash → `powershell -NoProfile -ExecutionPolicy Bypass -File "<安裝路徑>\scripts\<Name>.ps1" -Branch <b> ...`
+  (`.ps1` 一律用單破折號、PascalCase 的參數)。
+
+腳本輸出的 `TP_TOKEN:` 行與 exit code 在兩種跑法下都一樣,SKILL 後續的判斷照常。
+
+## Read / Write / Edit / Glob / Grep
+
+部分 SKILL 的「Tool Preference」要求優先用 Claude Code 的檔案工具。沒有這些工具時用你自己的檔案讀寫方式即可,
+但「shell 只用來跑 `git` / `svn` / 本 plugin 的腳本」那條限制照樣適用:**不要**自己拼 `svn commit` / `svn rm` 這類
+會寫入 SVN 的指令,一律透過 SKILL 指定的腳本。
+
+## `.claude/settings.local.json`
+
+`tp-setup` 在 Windows 編碼偵測的一個分支會叫你把 `TURBO_PLUGIN_SHELL_HINT` 寫進 `.claude/settings.local.json`。
+那是 Claude Code 的設定檔,其他 agent 不會讀它:**跳過這一步**,只照 SKILL 把「改用 pwsh.exe 重啟」那段說明告訴使用者。
+
+## 腳本訊息裡的 `/tp-…`
+
+腳本的錯誤與提示訊息會寫「run /tp-pull-from-svn」之類的字樣。轉述給使用者時換成你這個 agent 呼叫 skill 的寫法
+(見下一節)。
+
 ## 呼叫 SKILL 的方式
 
 文件與訊息裡寫的 `/tp-setup`、`/tp-push-to-svn`,在 Codex 是 `$tp-setup`、`$tp-push-to-svn`(或用
