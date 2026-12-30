@@ -2,7 +2,7 @@
 
 repo 從 `Bryant-Tang/turbo-plugins-claude` 改名為 `Bryant-Tang/turbo-plugins`，marketplace 名稱也從
 `turbo-plugins-claude` 改成 `turbo-plugins`。同一批改動裡，`turbo-plugin-three-environment-db` 改名為
-`turbo-plugin-multi-environment-db`。
+`turbo-plugin-multi-environment-db`，所有 plugin 也在這一版一起升到 1.0.0。
 
 **舊的安裝不會自己變成新的**：Claude Code 與 Codex 都用 marketplace 名稱識別安裝，名稱一改，舊名稱底下的
 安裝就收不到更新了。每個人照自己用的 agent 做一次下面的步驟即可，之後照常更新。
@@ -37,15 +37,24 @@ repo 從 `Bryant-Tang/turbo-plugins-claude` 改名為 `Bryant-Tang/turbo-plugins
 
 ## Codex
 
-1. 移除舊的 plugin（每個裝過的都要）與舊的 marketplace：
+1. 移除舊的 plugin 與舊的 marketplace。下面列出全部，沒裝過的那幾行會報錯，略過即可：
    ```
    codex plugin remove turbo-plugin-git-svn@turbo-plugins-claude
+   codex plugin remove turbo-plugin-dotnet-framework@turbo-plugins-claude
+   codex plugin remove turbo-plugin-three-environment-db@turbo-plugins-claude
+   codex plugin remove turbo-plugin-code-comment@turbo-plugins-claude
+   codex plugin remove turbo-plugin-knowledge-placement@turbo-plugins-claude
+   codex plugin remove turbo-plugin-feedback@turbo-plugins-claude
    codex plugin marketplace remove turbo-plugins-claude
    ```
-2. 加入新的 marketplace，把需要的 plugin 裝回來（`turbo-plugin-feedback` 要自己裝）：
+2. 加入新的 marketplace，把需要的 plugin 裝回來，只裝要用的那幾行（`turbo-plugin-feedback` 要自己裝）：
    ```
    codex plugin marketplace add Bryant-Tang/turbo-plugins
    codex plugin add turbo-plugin-git-svn@turbo-plugins
+   codex plugin add turbo-plugin-dotnet-framework@turbo-plugins
+   codex plugin add turbo-plugin-multi-environment-db@turbo-plugins
+   codex plugin add turbo-plugin-code-comment@turbo-plugins
+   codex plugin add turbo-plugin-knowledge-placement@turbo-plugins
    codex plugin add turbo-plugin-feedback@turbo-plugins
    ```
 3. 開一個新的 session。`turbo-plugin-git-svn` 的 hook 會再要求審核一次：CLI 打 `/hooks`
