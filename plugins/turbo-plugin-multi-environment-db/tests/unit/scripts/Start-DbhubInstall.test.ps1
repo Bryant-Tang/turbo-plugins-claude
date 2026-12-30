@@ -78,7 +78,10 @@ Describe 'start-dbhub install' {
         $r = Start-Launcher -Ws $script:Ws
         $r.Exit | Should -Be 0
         Get-NpmCalls | Should -Be 1
-        $r.Stdout | Should -Match '(?m)^FAKE-DBHUB --transport stdio --config .*proj'
+        # dbhub watches its config file, so it is handed a checked COPY in the data directory.
+        $r.Stdout | Should -Match '(?m)^FAKE-DBHUB --transport stdio --config .*configs[\\/][0-9a-f]{16}\.toml'
+        $used = ([regex]::Match($r.Stdout, '(?m)^FAKE-DBHUB --transport stdio --config (.+?)\r?$')).Groups[1].Value
+        [System.IO.File]::ReadAllText($used) | Should -Be ([System.IO.File]::ReadAllText([System.IO.Path]::Combine($script:Ws, 'proj', '.turbo-plugin', 'dbhub.local.toml')))
         # stdout is the MCP protocol channel; npm's own chatter must not reach it.
         $r.Stdout | Should -Not -Match 'added 1 package'
         @($r.Stdout.Trim() -split "`r?`n").Count | Should -Be 1

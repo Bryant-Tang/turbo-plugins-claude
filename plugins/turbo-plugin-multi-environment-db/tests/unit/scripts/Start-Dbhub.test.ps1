@@ -56,15 +56,19 @@ BeforeAll {
     }
 
     function Invoke-Launcher {
-        param([string[]]$ScriptArgs)
+        param([string[]]$ScriptArgs, [string]$WorkingDirectory = '')
         $outFile = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), "tp-dbh-out-$([Guid]::NewGuid().ToString('N')).txt")
         $errFile = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), "tp-dbh-err-$([Guid]::NewGuid().ToString('N')).txt")
         try {
             $argList = @(('"' + $script:ScriptUnderTest + '"')) +
                        @($ScriptArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
-            $proc = Start-Process -FilePath 'node' -ArgumentList $argList `
-                                  -RedirectStandardOutput $outFile -RedirectStandardError $errFile `
-                                  -NoNewWindow -PassThru -Wait
+            $startArgs = @{
+                FilePath = 'node'; ArgumentList = $argList
+                RedirectStandardOutput = $outFile; RedirectStandardError = $errFile
+                NoNewWindow = $true; PassThru = $true; Wait = $true
+            }
+            if ($WorkingDirectory) { $startArgs['WorkingDirectory'] = $WorkingDirectory }
+            $proc = Start-Process @startArgs
             $out = if (Test-Path -LiteralPath $outFile -PathType Leaf) { [System.IO.File]::ReadAllText($outFile) } else { '' }
             $err = if (Test-Path -LiteralPath $errFile -PathType Leaf) { [System.IO.File]::ReadAllText($errFile) } else { '' }
             return @{ Stdout = $out; Stderr = $err; Combined = ($out + "`n" + $err); Exit = $proc.ExitCode }
@@ -174,16 +178,109 @@ Describe 'start-dbhub' {
         } finally { Remove-Workspace -Dir $ws }
     }
 
-    It 'a missing or bad session root stops cleanly' -Skip:(-not $script:HasNode) {
+    It 'a missing or still-literal session root means the working directory' -Skip:(-not $script:HasNode) {
+        # Codex substitutes no variables and passes no project path; it starts the server in the project.
         $ws = New-Workspace
         try {
-            $r = Invoke-Launcher -ScriptArgs @('--print-command')
+            Add-DbConfig -Owner $ws
+            $r = Invoke-Launcher -ScriptArgs @('--print-command') -WorkingDirectory $ws
             $r.Exit | Should -Be 0
-            $r.Combined | Should -Match 'session root'
+            $r.Stdout | Should -Match ([regex]::Escape('dbhub.local.toml'))
+            $r2 = Invoke-Launcher -ScriptArgs @('${CLAUDE_PROJECT_DIR}', '--print-command') -WorkingDirectory $ws
+            $r2.Stdout | Should -Match ([regex]::Escape($script:DbhubSpec))
+        } finally { Remove-Workspace -Dir $ws }
+    }
 
+    It 'a bad session root stops cleanly' -Skip:(-not $script:HasNode) {
+        $ws = New-Workspace
+        try {
             $r2 = Invoke-Launcher -ScriptArgs @(([System.IO.Path]::Combine($ws, 'does-not-exist')), '--print-command')
             $r2.Exit | Should -Be 0
             $r2.Combined | Should -Match 'not a directory'
         } finally { Remove-Workspace -Dir $ws }
+    }
+}
+
+Describe 'start-dbhub: who may write' {
+
+    BeforeAll {
+        function Write-Dbhub {
+            param([string]$Dir, [string]$DevReadonly)   # '' = no execute_sql tool for Dev
+            $tp = [System.IO.Path]::Combine($Dir, '.turbo-plugin')
+            $null = New-Item -ItemType Directory -Path $tp -Force
+            $t = "[[sources]]`nid = `"Dev`"`ndsn = `"sqlserver://u:p#1@h/db`"  # comment`n`n" +
+                 "[[sources]]`nid = `"Main`"`ndsn = `"sqlserver://u:p@h2/db`"`n`n"
+            if ($DevReadonly) { $t += "[[tools]]`nname = `"execute_sql`"`nsource = `"Dev`"`nreadonly = $DevReadonly`n`n" }
+            $t += "[[tools]]`nname = `"execute_sql`"`nsource = `"Main`"`nreadonly = true`n`n[[tools]]`nname = `"search_objects`"`nsource = `"Main`"`n"
+            [System.IO.File]::WriteAllText([System.IO.Path]::Combine($tp, 'dbhub.local.toml'), $t)
+        }
+        function Write-Settings {
+            param([string]$Dir, [string]$Body)
+            $tp = [System.IO.Path]::Combine($Dir, '.turbo-plugin')
+            $null = New-Item -ItemType Directory -Path $tp -Force
+            [System.IO.File]::WriteAllText([System.IO.Path]::Combine($tp, 'config.toml'), $Body)
+        }
+    }
+
+    BeforeEach { $script:W = New-Workspace }
+    AfterEach { Remove-Workspace -Dir $script:W }
+
+    It 'a read-only config starts' -Skip:(-not $script:HasNode) {
+        Write-Dbhub -Dir $script:W -DevReadonly 'true'
+        $r = Invoke-Launcher -ScriptArgs @($script:W, '--print-command')
+        $r.Exit | Should -Be 0
+        $r.Stdout | Should -Match ([regex]::Escape($script:DbhubSpec))
+    }
+
+    It 'a writable tool with no write environment is refused, exit 0' -Skip:(-not $script:HasNode) {
+        Write-Dbhub -Dir $script:W -DevReadonly 'false'
+        $r = Invoke-Launcher -ScriptArgs @($script:W, '--print-command')
+        $r.Exit | Should -Be 0
+        $r.Combined | Should -Match 'not starting'
+        $r.Combined | Should -Match 'tool "execute_sql" must have readonly = true'
+        $r.Stdout | Should -Not -Match ([regex]::Escape($script:DbhubSpec))
+    }
+
+    It 'a source with no execute_sql entry is refused (dbhub default is writable)' -Skip:(-not $script:HasNode) {
+        Write-Dbhub -Dir $script:W -DevReadonly ''
+        $r = Invoke-Launcher -ScriptArgs @($script:W, '--print-command')
+        $r.Combined | Should -Match ([regex]::Escape('source "Dev": add [[tools]]'))
+    }
+
+    It 'the old string list grants no write' -Skip:(-not $script:HasNode) {
+        Write-Dbhub -Dir $script:W -DevReadonly 'false'
+        Write-Settings -Dir $script:W -Body "[db]`nenvironments = [`n  `"dev-db`",`n  `"main-db`",`n]`n"
+        $r = Invoke-Launcher -ScriptArgs @($script:W, '--print-command')
+        $r.Combined | Should -Match 'not starting'
+    }
+
+    It 'a write environment allows its own sources' -Skip:(-not $script:HasNode) {
+        Write-Dbhub -Dir $script:W -DevReadonly 'false'
+        Write-Settings -Dir $script:W -Body ("[db]`n[[db.environments]]`nname = `"dev-db`"`naccess = `"write`"`nconfirm = false`nsources = [`"Dev`"]  # shared dev`n" +
+            "[[db.environments]]`nname = `"main-db`"`naccess = `"read`"`nsources = [`"Main`"]`nproduction = true`n")
+        $r = Invoke-Launcher -ScriptArgs @($script:W, '--print-command')
+        $r.Stdout | Should -Match ([regex]::Escape($script:DbhubSpec))
+    }
+
+    It 'access defaults to none, not write' -Skip:(-not $script:HasNode) {
+        Write-Dbhub -Dir $script:W -DevReadonly 'false'
+        Write-Settings -Dir $script:W -Body "[[db.environments]]`nname = `"dev-db`"`nsources = [`"Dev`"]`n"
+        $r = Invoke-Launcher -ScriptArgs @($script:W, '--print-command')
+        $r.Combined | Should -Match 'not starting'
+    }
+
+    It 'production cannot be writable' -Skip:(-not $script:HasNode) {
+        Write-Dbhub -Dir $script:W -DevReadonly 'true'
+        Write-Settings -Dir $script:W -Body "[[db.environments]]`nname = `"main-db`"`naccess = `"write`"`nproduction = true`nsources = [`"Main`"]`n"
+        $r = Invoke-Launcher -ScriptArgs @($script:W, '--print-command')
+        $r.Combined | Should -Match 'is production and cannot have access = "write"'
+    }
+
+    It 'bad values are refused' -Skip:(-not $script:HasNode) {
+        Write-Dbhub -Dir $script:W -DevReadonly 'true'
+        Write-Settings -Dir $script:W -Body "[[db.environments]]`nname = `"dev-db`"`naccess = `"rw`"`n"
+        (Invoke-Launcher -ScriptArgs @($script:W, '--print-command')).Combined | Should -Match 'use "none", "read" or "write"'
+        Write-Settings -Dir $script:W -Body "[[db.environments]]`nname = `"dev-db`"`nconfirm = `"no`"`n"
+        (Invoke-Launcher -ScriptArgs @($script:W, '--print-command')).Combined | Should -Match 'confirm = "no"'
     }
 }

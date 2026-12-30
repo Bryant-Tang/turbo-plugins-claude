@@ -54,8 +54,14 @@ test_first_start_installs_then_runs_dbhub() {
     launch; local rc=$?
     assertEquals 'exit code is dbhub'"'"'s' 0 "$rc"
     assertEquals 'npm ran once' 1 "$(npm_calls)"
-    grep -q '^FAKE-DBHUB --transport stdio --config .*proj' "$WS/out"
-    assertTrue 'dbhub was started with the resolved config' $?
+    # dbhub watches its config file and reloads on change, so it is handed a checked COPY in the
+    # plugin's data directory, never the user's file (see WHO MAY WRITE in the launcher).
+    local used
+    used="$(sed -n 's/^FAKE-DBHUB --transport stdio --config //p' "$WS/out")"
+    case "$used" in "$WS/data/configs/"*.toml) true ;; *) false ;; esac
+    assertTrue "dbhub was started with a copy in the data directory (got: $used)" $?
+    cmp -s "$used" "$WS/proj/.turbo-plugin/dbhub.local.toml"
+    assertTrue 'the copy is the resolved config, byte for byte' $?
     grep -q 'added 1 package' "$WS/out"
     assertFalse 'npm output did not reach stdout (the MCP channel)' $?
     assertEquals 'stdout holds only what dbhub wrote' 1 "$(wc -l <"$WS/out" | tr -d ' ')"

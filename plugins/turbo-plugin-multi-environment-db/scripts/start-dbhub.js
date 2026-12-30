@@ -217,17 +217,259 @@ function findNpmCli() {
 }
 const npmCli = findNpmCli();
 
+// ---------------------------------------------------------------------------------------------
+// WHO MAY WRITE (multi-environment)
+//
+// `.turbo-plugin/config.toml` says, per environment, whether the agent may write through tp-dbhub:
+//
+//   [[db.environments]]
+//   name = "dev-db"
+//   access = "write"          # none (default) | read | write
+//   sources = ["AppDb_dev"]   # [[sources]] ids in dbhub.local.toml
+//   production = false        # true: never writable
+//   confirm = true            # write only: ask before every execution (default true; the skill's rule)
+//
+// dbhub itself only knows per-tool `readonly`, and a source whose execute_sql has no `readonly`
+// line at all is WRITABLE (dbhub's default). So the launcher is the place that ties the two
+// together: every source that does not belong to a `write` environment must have an execute_sql
+// tool with `readonly = true`, and every other tool on it must say `readonly = true` too
+// (search_objects is read-only by construction). Anything else -- including a config.toml it cannot
+// read -- refuses to start. The old string-array form of `environments`, or no list at all, has no
+// writable environment, which is what the plugin always meant.
+//
+// dbhub re-reads its config whenever the file changes. So once checked, the config is copied into
+// the plugin's private data directory and dbhub is pointed at that copy: an edit to
+// dbhub.local.toml mid-session -- by anyone, the agent included -- needs a reconnect, and goes
+// through this check again on the way in.
+
+// A deliberately small TOML reader: [table], [[array.table]], `key = value` with strings, booleans,
+// numbers and (multi-line) arrays of those. Enough for the two files this plugin owns the shape of;
+// a construct it does not understand leaves the key unset, which the checks treat as "not proven
+// safe", never as permission.
+function parseTomlLite(text) {
+    const root = {};
+    let current = root;
+    const lines = String(text).replace(/^\uFEFF/, '').split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+        let line = stripComment(lines[i]).trim();
+        if (!line) continue;
+        let m = /^\[\[\s*([A-Za-z0-9_.-]+)\s*\]\]$/.exec(line);
+        if (m) {
+            const keys = m[1].split('.');
+            const parent = walk(root, keys.slice(0, -1));
+            const last = keys[keys.length - 1];
+            if (!Array.isArray(parent[last])) parent[last] = [];
+            current = {};
+            parent[last].push(current);
+            continue;
+        }
+        m = /^\[\s*([A-Za-z0-9_.-]+)\s*\]$/.exec(line);
+        if (m) {
+            current = walk(root, m[1].split('.'));
+            continue;
+        }
+        m = /^([A-Za-z0-9_-]+)\s*=\s*(.*)$/.exec(line);
+        if (!m) continue;
+        let raw = m[2];
+        if (raw.startsWith('[')) {
+            // Multi-line array: keep reading until the brackets balance outside of strings.
+            while (!arrayClosed(raw) && i + 1 < lines.length) {
+                i++;
+                raw += '\n' + stripComment(lines[i]);
+            }
+        }
+        const value = parseValue(raw.trim());
+        if (value !== undefined) current[m[1]] = value;
+    }
+    return root;
+}
+
+function walk(obj, keys) {
+    let o = obj;
+    for (const k of keys) {
+        if (Array.isArray(o[k])) o = o[k][o[k].length - 1];
+        else {
+            if (typeof o[k] !== 'object' || o[k] === null) o[k] = {};
+            o = o[k];
+        }
+    }
+    return o;
+}
+
+function stripComment(line) {
+    let quote = '';
+    for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (quote) {
+            if (c === '\\' && quote === '"') { i++; continue; }
+            if (c === quote) quote = '';
+        } else if (c === '"' || c === "'") {
+            quote = c;
+        } else if (c === '#') {
+            return line.slice(0, i);
+        }
+    }
+    return line;
+}
+
+function arrayClosed(raw) {
+    let depth = 0;
+    let quote = '';
+    for (let i = 0; i < raw.length; i++) {
+        const c = raw[i];
+        if (quote) {
+            if (c === '\\' && quote === '"') { i++; continue; }
+            if (c === quote) quote = '';
+        } else if (c === '"' || c === "'") quote = c;
+        else if (c === '[') depth++;
+        else if (c === ']') depth--;
+    }
+    return depth <= 0;
+}
+
+function parseValue(raw) {
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+    if (/^[+-]?\d+(\.\d+)?$/.test(raw)) return Number(raw);
+    if (raw.startsWith('"') && raw.endsWith('"') && raw.length >= 2) {
+        try { return JSON.parse(raw); } catch (e) { return undefined; }
+    }
+    if (raw.startsWith("'") && raw.endsWith("'") && raw.length >= 2) return raw.slice(1, -1);
+    if (raw.startsWith('[') && raw.endsWith(']')) {
+        const items = [];
+        const body = raw.slice(1, -1);
+        let cur = '';
+        let quote = '';
+        for (let i = 0; i < body.length; i++) {
+            const c = body[i];
+            if (quote) {
+                cur += c;
+                if (c === '\\' && quote === '"') { cur += body[++i] || ''; continue; }
+                if (c === quote) quote = '';
+            } else if (c === '"' || c === "'") { quote = c; cur += c; }
+            else if (c === ',') { items.push(cur); cur = ''; }
+            else cur += c;
+        }
+        items.push(cur);
+        const out = [];
+        for (const item of items) {
+            const t = item.trim();
+            if (!t) continue;
+            const v = parseValue(t);
+            if (v === undefined) return undefined;
+            out.push(v);
+        }
+        return out;
+    }
+    return undefined;
+}
+
+const ACCESS_VALUES = ['none', 'read', 'write'];
+
+// Returns the list of problems; empty means dbhub may start with this config.
+function checkWriteAccess(dbhubConfigPath) {
+    const problems = [];
+    const settingsPath = path.join(path.dirname(dbhubConfigPath), 'config.toml');
+    let writable = new Set();
+    if (isFile(settingsPath)) {
+        let settings;
+        try {
+            settings = parseTomlLite(fs.readFileSync(settingsPath, 'utf8'));
+        } catch (e) {
+            return [`cannot read ${settingsPath}: ${e.message}`];
+        }
+        const envs = settings.db && settings.db.environments;
+        if (Array.isArray(envs) && envs.some((e) => typeof e === 'object' && e !== null)) {
+            envs.forEach((env, index) => {
+                if (typeof env !== 'object' || env === null) {
+                    problems.push(`${settingsPath}: [db] environments mixes plain names and [[db.environments]] tables; use one form.`);
+                    return;
+                }
+                const label = typeof env.name === 'string' ? env.name : `#${index + 1}`;
+                const access = env.access === undefined ? 'none' : env.access;
+                if (!ACCESS_VALUES.includes(access)) {
+                    problems.push(`${settingsPath}: environment ${label} has access = ${JSON.stringify(env.access)}; use "none", "read" or "write".`);
+                    return;
+                }
+                if (env.production !== undefined && typeof env.production !== 'boolean') {
+                    problems.push(`${settingsPath}: environment ${label} has production = ${JSON.stringify(env.production)}; use true or false.`);
+                    return;
+                }
+                if (env.confirm !== undefined && typeof env.confirm !== 'boolean') {
+                    problems.push(`${settingsPath}: environment ${label} has confirm = ${JSON.stringify(env.confirm)}; use true or false.`);
+                    return;
+                }
+                if (access === 'write' && env.production === true) {
+                    problems.push(`${settingsPath}: environment ${label} is production and cannot have access = "write".`);
+                    return;
+                }
+                if (env.sources !== undefined && !(Array.isArray(env.sources) && env.sources.every((s) => typeof s === 'string'))) {
+                    problems.push(`${settingsPath}: environment ${label} has sources that are not a list of source ids.`);
+                    return;
+                }
+                if (access === 'write') for (const s of env.sources || []) writable.add(s);
+            });
+        }
+    }
+    if (problems.length) return problems;
+
+    let dbhub;
+    try {
+        dbhub = parseTomlLite(fs.readFileSync(dbhubConfigPath, 'utf8'));
+    } catch (e) {
+        return [`cannot read ${dbhubConfigPath}: ${e.message}`];
+    }
+    const sources = Array.isArray(dbhub.sources) ? dbhub.sources : [];
+    const tools = Array.isArray(dbhub.tools) ? dbhub.tools : [];
+    for (const source of sources) {
+        const id = source && source.id;
+        if (typeof id !== 'string') continue;
+        if (writable.has(id)) continue;
+        const own = tools.filter((t) => t && t.source === id);
+        const exec = own.filter((t) => t.name === 'execute_sql');
+        if (exec.length === 0) {
+            problems.push(`source "${id}": add [[tools]] name = "execute_sql", source = "${id}", readonly = true -- without it dbhub lets execute_sql write.`);
+        }
+        for (const t of own) {
+            if (t.name === 'search_objects') continue;
+            if (t.readonly !== true) {
+                problems.push(`source "${id}": tool "${t.name}" must have readonly = true, because "${id}" is not listed under an environment with access = "write".`);
+            }
+        }
+    }
+    return problems;
+}
+
+// Copy the checked config where only this plugin writes, so dbhub's file watcher cannot pick up an
+// unchecked edit. One file per original path, so two projects open at once do not overwrite each
+// other's copy; same project in two sessions writes the same bytes.
+function snapshotConfig(config) {
+    const crypto = require('crypto');
+    const dir = path.join(DATA_ROOT, 'configs');
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const name = crypto.createHash('sha256').update(path.resolve(config)).digest('hex').slice(0, 16) + '.toml';
+    const target = path.join(dir, name);
+    const tmp = `${target}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, fs.readFileSync(config), { mode: 0o600 });
+    fs.renameSync(tmp, target);
+    return target;
+}
+
+// Claude Code substitutes ${CLAUDE_PROJECT_DIR}; Codex substitutes nothing and Grok Build may not
+// know that variable, so an empty or still-literal argument means "use the directory the agent
+// started us in" -- which, measured in Codex (CLI and desktop app, 2026-12-30), is the project.
+function resolveSessionRoot(arg) {
+    if (!arg || /\$\{[^}]*\}/.test(arg)) return process.cwd();
+    return arg;
+}
+
+
 const argv = process.argv.slice(2);
 if (argv[0] === INSTALL_FLAG) {
     runInstaller();
 }
 const printOnly = argv.includes('--print-command');
-const sessionRoot = argv.filter((a) => a !== '--print-command')[0] || '';
-
-if (!sessionRoot) {
-    say('tp-dbhub: no session root was passed to start-dbhub.js, so there is nothing to search.');
-    process.exit(0);
-}
+const sessionRoot = resolveSessionRoot(argv.filter((a) => a !== '--print-command')[0] || '');
 if (!isDirectory(sessionRoot)) {
     say(`tp-dbhub: '${sessionRoot}' is not a directory; cannot look for ${CONFIG_REL}.`);
     process.exit(0);
@@ -282,7 +524,15 @@ if (isFile(rootConfig)) {
 // The LOGICAL command, which is what the tests assert: which package, at which version, against
 // which config. Where the package was installed to is an implementation concern, not a contract,
 // and printing it here would make the tests depend on the machine.
-const dbhubArgs = ['--transport', 'stdio', '--config', config];
+const writeProblems = checkWriteAccess(config);
+if (writeProblems.length) {
+    say('tp-dbhub: not starting, because a database the agent must not write to is writable:');
+    for (const p of writeProblems) say(`  ${p}`);
+    say('Fix the files above (see the plugin README, "環境的權限"), then reconnect tp-dbhub in /mcp.');
+    process.exit(0);
+}
+
+let dbhubArgs = ['--transport', 'stdio', '--config', config];
 
 if (printOnly) {
     process.stdout.write([DBHUB_SPEC].concat(dbhubArgs).join('\n') + '\n');
@@ -293,6 +543,13 @@ const dataProblem = checkDataRoot();
 if (dataProblem) {
     say(`tp-dbhub: refusing to install or run dbhub from ${DATA_ROOT}: ${dataProblem}.`);
     say(`Remove it (or set ${DATA_ENV} to a directory of your own) and reconnect.`);
+    process.exit(0);
+}
+
+try {
+    dbhubArgs = ['--transport', 'stdio', '--config', snapshotConfig(config)];
+} catch (e) {
+    say(`tp-dbhub: cannot copy ${config} into ${DATA_ROOT}: ${e.message}`);
     process.exit(0);
 }
 

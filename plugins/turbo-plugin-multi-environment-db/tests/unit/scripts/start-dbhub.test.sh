@@ -138,15 +138,132 @@ test_does_not_search_deeper_than_one_level() {
     echo "$out" | grep -q 'no database config found'; assertTrue 'two levels down is not searched' $?
 }
 
+# Codex passes no project path at all and substitutes no variables, so the argument is either
+# missing or still the literal ${CLAUDE_PROJECT_DIR}. Both mean "the directory we were started in",
+# which in Codex (CLI and desktop app, measured 2026-12-30) is the project.
+test_missing_or_literal_session_root_uses_cwd() {
+    add_config "$WS"
+    local out rc
+    out="$(cd "$WS" && node "$SCRIPT_UNDER_TEST" --print-command 2>&1)"; rc=$?
+    assertEquals 'exit 0 with no argument' 0 "$rc"
+    echo "$out" | grep -qF "$WS/$CONFIG_REL"; assertTrue 'no argument: found the config in cwd' $?
+
+    # shellcheck disable=SC2016
+    out="$(cd "$WS" && node "$SCRIPT_UNDER_TEST" '${CLAUDE_PROJECT_DIR}' --print-command 2>&1)"
+    echo "$out" | grep -qF "$WS/$CONFIG_REL"; assertTrue 'literal variable: found the config in cwd' $?
+}
+
 test_missing_session_root_stops_cleanly() {
     local out rc
-    out="$(node "$SCRIPT_UNDER_TEST" 2>&1)"; rc=$?
-    assertEquals 'exit 0 with no argument' 0 "$rc"
-    echo "$out" | grep -q 'session root'; assertTrue 'explains the missing argument' $?
-
     out="$(run_it "$WS/does-not-exist")"; rc=$?
     assertEquals 'exit 0 for a non-directory root' 0 "$rc"
     echo "$out" | grep -q 'not a directory'; assertTrue 'explains the bad root' $?
+}
+
+# ---- who may write -------------------------------------------------------------------------
+
+write_dbhub() {   # $1 = execute_sql readonly value for source Dev ("" = no execute_sql tool)
+    mkdir -p "$WS/.turbo-plugin"
+    {
+        printf '[[sources]]\nid = "Dev"\ndsn = "sqlserver://u:p#1@h/db"  # comment\n\n'
+        printf '[[sources]]\nid = "Main"\ndsn = "sqlserver://u:p@h2/db"\n\n'
+        if [ -n "$1" ]; then
+            printf '[[tools]]\nname = "execute_sql"\nsource = "Dev"\nreadonly = %s\n\n' "$1"
+        fi
+        printf '[[tools]]\nname = "execute_sql"\nsource = "Main"\nreadonly = true\n\n'
+        printf '[[tools]]\nname = "search_objects"\nsource = "Main"\n'
+    } > "$WS/$CONFIG_REL"
+}
+
+write_settings() {   # stdin = body of config.toml
+    mkdir -p "$WS/.turbo-plugin"
+    cat > "$WS/.turbo-plugin/config.toml"
+}
+
+assert_refused() {   # $1 = message, $2 = output, $3 = expected fragment
+    echo "$2" | grep -q 'not starting'; assertTrue "$1: refused" $?
+    echo "$2" | grep -qF -- "$3"; assertTrue "$1: says why ($3)" $?
+    echo "$2" | grep -qF "$DBHUB_SPEC"; assertFalse "$1: emits no run command" $?
+}
+
+test_read_only_config_starts() {
+    write_dbhub true
+    local out rc
+    out="$(run_it "$WS")"; rc=$?
+    assertEquals 'exit 0' 0 "$rc"
+    echo "$out" | grep -qF "$DBHUB_SPEC"; assertTrue 'starts dbhub' $?
+}
+
+test_writable_tool_without_write_environment_is_refused() {
+    write_dbhub false
+    local out rc
+    out="$(run_it "$WS")"; rc=$?
+    assertEquals 'exit 0 even when refusing' 0 "$rc"
+    assert_refused 'no config.toml' "$out" 'tool "execute_sql" must have readonly = true'
+}
+
+# dbhub's own default for an execute_sql with no tool entry is WRITABLE.
+test_missing_execute_sql_tool_is_refused() {
+    write_dbhub ''
+    local out
+    out="$(run_it "$WS")"
+    assert_refused 'no execute_sql entry' "$out" 'source "Dev": add [[tools]]'
+}
+
+test_old_string_list_grants_no_write() {
+    write_dbhub false
+    printf '[db]\nenvironments = [\n  "dev-db",\n  "main-db",\n]\n' | write_settings
+    local out
+    out="$(run_it "$WS")"
+    assert_refused 'string list' "$out" 'must have readonly = true'
+}
+
+test_write_environment_allows_its_sources_only() {
+    write_dbhub false
+    write_settings <<'EOF'
+# >>> turbo-plugin:db >>>
+[db]
+[[db.environments]]
+name = "dev-db"
+access = "write"
+confirm = false
+sources = ["Dev"]   # the shared dev database
+[[db.environments]]
+name = "main-db"
+access = "read"
+sources = ["Main"]
+production = true
+# <<< turbo-plugin:db <<<
+EOF
+    local out
+    out="$(run_it "$WS")"
+    echo "$out" | grep -qF "$DBHUB_SPEC"; assertTrue 'starts dbhub' $?
+}
+
+test_access_defaults_to_none_not_write() {
+    write_dbhub false
+    printf '[[db.environments]]\nname = "dev-db"\nsources = ["Dev"]\n' | write_settings
+    local out
+    out="$(run_it "$WS")"
+    assert_refused 'no access line' "$out" 'must have readonly = true'
+}
+
+test_production_cannot_be_writable() {
+    write_dbhub true
+    printf '[[db.environments]]\nname = "main-db"\naccess = "write"\nproduction = true\nsources = ["Main"]\n' | write_settings
+    local out
+    out="$(run_it "$WS")"
+    assert_refused 'production write' "$out" 'is production and cannot have access = "write"'
+}
+
+test_bad_values_are_refused() {
+    write_dbhub true
+    printf '[[db.environments]]\nname = "dev-db"\naccess = "rw"\n' | write_settings
+    assert_refused 'bad access' "$(run_it "$WS")" 'use "none", "read" or "write"'
+    printf '[[db.environments]]\nname = "dev-db"\nproduction = "yes"\n' | write_settings
+    assert_refused 'bad production' "$(run_it "$WS")" 'production = "yes"'
+    printf '[[db.environments]]\nname = "dev-db"\nconfirm = "no"\n' | write_settings
+    assert_refused 'bad confirm' "$(run_it "$WS")" 'confirm = "no"'
 }
 
 # shellcheck disable=SC1090
