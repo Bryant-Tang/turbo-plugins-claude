@@ -54,6 +54,9 @@ codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
 - **`${CLAUDE_PLUGIN_ROOT}` 不會被自動替換。** SKILL 裡的每一條指令都靠它找腳本。Codex 會把它當成 hook 的環境變數，
   但不會替換 SKILL 內文，所以 SessionStart hook 在 Codex 上會額外告訴 agent 安裝路徑（只在 Codex 上；Claude Code
   的輸出完全不變）。判斷依據是 Codex 會設 `PLUGIN_ROOT`、Claude Code 會設 `CLAUDECODE=1`。
+- **hook 要先信任才會跑。** Codex 對新裝或更新過的 plugin hook 一律先跳過，直到使用者在 `/hooks`（桌面 App 是
+  Settings > Hooks）信任它；信任綁在腳本內容上，所以 plugin 更新改到 hook 腳本時要重新信任。信任之後要**開新的
+  session**，SessionStart 才會帶出安裝路徑。沒有那段訊息時，SKILL 規定 agent 停下來請使用者去信任，不自己推測路徑。
 - **沒有 `AskUserQuestion`。** 每支 SKILL 開頭都指到 [`assets/agent-compat.md`](assets/agent-compat.md)，裡面規定
   agent 要用一般訊息列出問題、**結束這一輪等使用者回答**，不可以自己替使用者選。會寫入 SVN 的步驟靠的就是這一關，
   所以在 Codex 上第一次用之前，請先拿測試用的 SVN repo 確認它真的會停下來。

@@ -95,7 +95,9 @@ codex plugin marketplace add Bryant-Tang/turbo-plugins-claude
 codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
 ```
 
-裝好之後開一個新的 Codex session，在專案目錄執行 `$tp-setup`。與 Claude Code 的差異見
+裝好之後開一個新的 Codex session。啟動時若提示有 hook 需要審核，在 CLI 打 `/hooks`（桌面 App 是
+Settings > Hooks）信任 `turbo-plugin-git-svn` 的兩個 hook，**再開一個新的 session**，然後在專案目錄執行 `$tp-setup`。
+plugin 更新之後若又提示審核，照同樣步驟重新信任。與 Claude Code 的差異見
 [plugins/turbo-plugin-git-svn/README.md](plugins/turbo-plugin-git-svn/README.md) 的「在 Codex 上使用」。
 
 ## 更新

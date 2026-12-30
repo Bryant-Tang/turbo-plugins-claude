@@ -10,7 +10,11 @@ SKILL 裡的每一條指令都用 `${CLAUDE_PLUGIN_ROOT}` 指到本 plugin 的�
 
 - 本 plugin 的 SessionStart hook 會在 session 一開始告訴你安裝路徑(「turbo-plugin-git-svn 安裝在 …」)。
   **執行任何指令前,先把 `${CLAUDE_PLUGIN_ROOT}` 換成那個路徑。**
-- 沒看到那段訊息(例如 hook 被關掉)時,安裝路徑就是**這份檔案往上一層的目錄**,也就是 SKILL.md 往上兩層。
+- **沒看到那段訊息就停下來,不要自己推測路徑。** 最常見的原因是 hook 還沒被信任:Codex 對新裝或更新過的
+  plugin hook 一律先跳過,直到使用者審核並信任(plugin 更新改到腳本時也要重新信任)。這時不要執行任何指令,
+  直接告訴使用者:「turbo-plugin-git-svn 的 hook 還沒被信任,我找不到腳本的位置。請在 Codex CLI 打 `/hooks`
+  (桌面 App 是 **Settings > Hooks**)信任它的兩個 hook,然後**開一個新的 session** 再叫我一次。」然後結束這一輪。
+  推測出來的路徑如果錯了,最好的情況是找不到檔案,最壞的情況是跑到別的版本的腳本,而這些腳本會寫入 SVN。
 - 讀 SKILL 提到的其他資產(例如 `${CLAUDE_PLUGIN_ROOT}/assets/repo-target.md`)也照同一個規則換。
 
 ## `AskUserQuestion`:停下來問,等使用者回答
