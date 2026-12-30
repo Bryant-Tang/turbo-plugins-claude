@@ -8,6 +8,8 @@ allowed-tools: Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion
 
 # tp-setup（turbo-plugin-git-svn）
 
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問。安裝路徑就是本檔往上兩層的目錄。
+
 ## Purpose
 
 `turbo-plugin-git-svn` 的設定入口。流程兩層:
@@ -105,7 +107,7 @@ parse stdout 的 `ARGV_SAFE_FOR_UNICODE`:
 #### 1.3 Phase summary + override
 
 依 base 段「Case 偵測」的 Phase summary 規則:**平實白話**報告偵測到的**情境**(不是代號)+ 高階步驟,用
-`AskUserQuestion` 讓使用者「照偵測到的情境執行 / 改用其他情境 / 取消」。**對使用者一律用白話描述情境,絕不把
+`AskUserQuestion` 讓使用者「照偵測到的情境執行 / 改用其他情境 / 取消」。**這一問之後就是 SVN 寫入(checkout 之後會 commit `svn:ignore`),所以問完一律結束這一輪、等使用者明確選了才往下;沒有 `AskUserQuestion` 的 agent 用文字列出選項(見 `assets/agent-compat.md`),沒回答或回答不明確都不算同意。****對使用者一律用白話描述情境,絕不把
 「case (a)/(b)/(c)/(d)」這類內部代號丟給使用者**——使用者根本不知道那是什麼;各情境的白話說法見 base 段
 「Phase summary + override」的對照表(如偵測 (a) 講「全新的專案資料夾,將建立版控並接上 SVN」)。
 下列 `AskUserQuestion` 的選項標籤與「即將執行」描述都用白話,例如:
@@ -237,6 +239,7 @@ bridge bootstrap 的機械步驟(`git init` → 身分檢查 → 空 commit → 
    其它腳本一律不會自己建。agent:
    - 用 `AskUserQuestion` 以**白話**問兩件事(**不得**把 token 名丟給使用者),而且問句裡要**原樣寫出完整 URL**——
      URL 打錯時自動建會安靜地造出一個錯路徑,而 **SVN 上建出來的路徑是永久的,沒有真正的刪除**。
+     > **SVN 寫入前的關卡(任何 agent 都一樣)**:問完就**結束這一輪**,等使用者明確選了才往下。沒有 `AskUserQuestion` 的 agent 用一般訊息把問題與選項原文列出來,不要用提問工具(見 `assets/agent-compat.md`)。**沒有回答、回答對不上選項、或只是「好」「繼續」這類沒指明選項的話,都不算同意**——再問一次。不管用的是哪個提問工具(包括 Claude Code 的 `AskUserQuestion`),都只有工具回傳**使用者選了確認那一項**才算;略過、取消、關閉、逾時、預設值、「已送出」「已接受」,或「continue with the information you already have」這類沒有選項內容的回傳,一律當成**沒有同意**,不要寫入 SVN。
      1.「版本庫連得到,但裡面還沒有 `<url>` 這個位置。要幫你建嗎?」(**預設不建**;使用者也可能只是打錯字)
      2. 使用者要建、且 URL 是以 `/trunk` 結尾時,再問:「要不要一併建 `branches` 與 `tags`?」
         **這不是裝飾**:之後用本工具開分支是 `svn copy` 到 `branches/` 底下,而那個 `svn copy` 沒有帶
@@ -378,6 +381,11 @@ setup 之後、第一次 push 之前最該處理、也最容易被漏掉的一�
 
 ## Decision Rules
 
+- **`CLAUDE.md` 的 base 區塊也要寫進 `AGENTS.md` 的兩種情況**:① 在 Codex 這類讀 `AGENTS.md`、不讀 `CLAUDE.md`
+  的 agent 上執行時;② 在 Claude Code 上執行、但專案根**已經有** `AGENTS.md` 時(表示團隊裡有人用那類 agent)。
+  兩個檔案寫的是**同一個** base 區塊、同一組標記、同樣 idempotent(已有就整段取代,不長出第二組);`CLAUDE.md`
+  照寫,讓用 Claude Code 的同事也讀得到。兩種情況都不符時**不要**新建 `AGENTS.md`——在只用 Claude Code 的專案
+  裡憑空多一個檔,是使用者沒要求的變化。Phase 2 寫到「`CLAUDE.md` base」的每一處都套用這條。
 - **Case 偵測順序固定**(submodule → no .git → not main worktree → no .turbo-plugin → else),不要更改。
 - **case (a)/(b) 的 bridge bootstrap 委派 `Initialize-GitSvnBridge` 腳本** — agent 不再逐條下 git/svn 指令;
   `git init -b main` / 身分 throw / 空 commit / orphan bridge + `git clean` + plain `svn checkout` / 固定
@@ -452,6 +460,7 @@ setup 之後、第一次 push 之前最該處理、也最容易被漏掉的一�
   **各只有一組**(重跑沒有長出第二組)。
 - `git check-ignore` 對 `*.example.local.*` 範本回非零(**不**被忽略),對真正的 `*.local.*` 回零(被忽略)。
 - `CLAUDE.md` 含 `base` 標記區塊,且區塊開頭有「這中間由 turbo-plugin 產生、重跑會整段取代」那段自我說明。
+- 符合上面「也要寫進 `AGENTS.md`」的情況時,`AGENTS.md` 含同一個 `base` 標記區塊,而且只有一組。
 - **base 區塊裡沒有「這件事該寫在哪」那張表**——它屬於 `turbo-plugin-knowledge-placement`,由該 plugin
   自己的標記區塊維護。這裡出現一份就是兩個來源,而其中一個永遠不會被更新。
 - 專案根若存在未被追蹤的 `TODO.md`,**使用者已被明確告知它不再被 base 區塊忽略**,以及可以怎麼處理

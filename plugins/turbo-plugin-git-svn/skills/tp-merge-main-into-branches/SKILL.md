@@ -8,6 +8,8 @@ allowed-tools: Bash, Read, ListAgents, SendMessage
 
 # tp-merge-main-into-branches
 
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問。安裝路徑就是本檔往上兩層的目錄。
+
 ## Purpose
 
 把目前 `main` 的最新 tip merge 進**指定的本地分支**;**不指定時預設為每一個非 `remote-svn/*` 的本地分支**(且排除 `main` 自己)。讓開發中分支一次跟上 main,避免逐支手動 merge。

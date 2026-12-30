@@ -86,6 +86,20 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
 3. 若裝了 `turbo-plugin-git-svn`，在專案目錄啟動 Claude session 後執行 `/tp-setup` 完成 bootstrap。
 4. 若裝了 `turbo-plugin-knowledge-placement`，在每個專案執行一次 `/tp-knowledge-placement-setup`，把判準寫進該專案的 `CLAUDE.md`。
 
+### 用 Codex 安裝 `turbo-plugin-git-svn`
+
+目前只有 `turbo-plugin-git-svn` 支援 Codex（CLI 與桌面 App；Codex 的 VS Code 擴充套件不支援 plugin）。
+
+```
+codex plugin marketplace add Bryant-Tang/turbo-plugins-claude
+codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
+```
+
+裝好之後開一個新的 Codex session。啟動時若提示有 hook 需要審核，在 CLI 打 `/hooks`（桌面 App 是
+Settings > Hooks）信任 `turbo-plugin-git-svn` 的兩個 hook，**再開一個新的 session**，然後在專案目錄執行 `$tp-setup`。
+plugin 更新之後若又提示審核，照同樣步驟重新信任。與 Claude Code 的差異見
+[plugins/turbo-plugin-git-svn/README.md](plugins/turbo-plugin-git-svn/README.md) 的「在 Codex 上使用」。
+
 ## 更新
 
 1. 在 Claude Code 聊天視窗使用 `/plugin`

@@ -199,6 +199,16 @@ LICENSE'
     assertEquals 'NONE' "$OUT"
 }
 
+test_release_pr_with_codex_manifest_is_none() {
+    # turbo-plugin-git-svn also ships a Codex manifest, bumped by a second `extra-files` entry, so
+    # its Release PRs carry one more version file. It must not drag the full suite back in.
+    run_with '.release-please-manifest.json
+plugins/turbo-plugin-git-svn/CHANGELOG.md
+plugins/turbo-plugin-git-svn/.claude-plugin/plugin.json
+plugins/turbo-plugin-git-svn/.codex-plugin/plugin.json'
+    assertEquals 'NONE' "$OUT"
+}
+
 test_release_manifest_alone_is_none() {
     run_with '.release-please-manifest.json'
     assertEquals 'NONE' "$OUT"
