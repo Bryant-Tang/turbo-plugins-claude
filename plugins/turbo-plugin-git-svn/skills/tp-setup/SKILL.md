@@ -19,7 +19,7 @@ allowed-tools: Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion
    `[svn]` 設定、`.gitignore` 的 git-svn 區塊。
 
 > 本 plugin **不**處理 IIS apphost(屬 `turbo-plugin-dotnet-framework`)、dbhub(屬
-> `turbo-plugin-three-environment-db`)。那些 plugin 各有自己的 `tp-setup`,共用同一份 base 段、
+> `turbo-plugin-multi-environment-db`)。那些 plugin 各有自己的 `tp-setup`,共用同一份 base 段、
 > 各寫自己的標記區塊,彼此不覆蓋。
 
 各 case 觸發條件與 git-svn 動作:
@@ -339,7 +339,7 @@ case (b) arm(不建空 commit、用當前分支、merge 進**有內容**的分�
 **前提**:當前非 main worktree,且 `.turbo-plugin/` marker **必須**存在。marker 不存在 → 拒跑,提示「請先在主
 worktree 跑 `/tp-setup` 完成 bootstrap」。
 
-git-svn **無 per-peer 專屬檔**(dbhub per-peer 設定屬 `turbo-plugin-three-environment-db`)。故 git-svn 在 peer-mode
+git-svn **無 per-peer 專屬檔**(dbhub per-peer 設定屬 `turbo-plugin-multi-environment-db`)。故 git-svn 在 peer-mode
 **不做任何寫入**,只回報「git-svn 在 peer worktree 無需額外設定;若你用 dbhub,請在此 peer 跑 db plugin 的 `/tp-setup`」。
 **不**碰任何 git-versioned shared file。
 
@@ -357,7 +357,7 @@ git-svn **無 per-peer 專屬檔**(dbhub per-peer 設定屬 `turbo-plugin-three-
 - **使用者仍須手動處理**:
   - 若是 .NET Framework Web 專案 → 裝 `turbo-plugin-dotnet-framework`。它**沒有 setup 指令**,直接
     `/tp-build-dotnet-framework` / `/tp-run-dotnet-framework` 即可(設定用到才建)。
-  - 若要用三環境 DB → 裝 `turbo-plugin-three-environment-db` 並跑其 `/tp-setup`(dbhub)。
+  - 若要用多環境 DB → 裝 `turbo-plugin-multi-environment-db` 並跑其 `/tp-setup`(dbhub)。
 - **下一步建議**:
   - case (a)/(b):「bridge 已連接、初次 SVN 內容已在當前分支;之後用 `/tp-pull-from-svn --branch main` 同步 SVN
     後續變更、`/tp-push-to-svn` 推送本機 commit」。
