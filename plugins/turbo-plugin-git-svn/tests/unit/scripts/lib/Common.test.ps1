@@ -1520,6 +1520,101 @@ Describe 'Get-UnversionedDirectoryFiles (issue #24)' {
     }
 }
 
+Describe 'Get-GitIgnoredPath (issue #228)' {
+
+    It 'answers many paths in one go, exactly as the per-path check would' {
+        $repo = New-IsolatedRepoRoot 'ignBatch'
+        try {
+            Invoke-GitSilent $repo init -q -b main
+            [System.IO.File]::WriteAllText((Join-Path $repo '.gitignore'), "*.log`nbuild/`n")
+            $null = New-Item -ItemType Directory -Path (Join-Path $repo 'build') -Force
+            $null = New-Item -ItemType Directory -Path (Join-Path $repo 'src dir') -Force
+            foreach ($f in @('a.log', 'keep.txt', 'build/x.txt', "src dir/$([char]0x4E2D)$([char]0x6587) b.log")) {
+                [System.IO.File]::WriteAllText((Join-Path $repo $f), 'x')
+            }
+            $cjk = "src dir/$([char]0x4E2D)$([char]0x6587) b.log"
+
+            $got = @(Get-GitIgnoredPath -RepoPath $repo -Path @('a.log', 'keep.txt', 'build/x.txt', '', $cjk))
+
+            # The CJK name is the one PowerShell's own pipe into a native command would mangle.
+            ($got -join '|') | Should -Be ('a.log|build/x.txt|' + $cjk)
+        } finally {
+            Remove-IsolatedRepoRoot -Dir $repo
+        }
+    }
+
+    It 'treats "none ignored" and empty input as ordinary answers' {
+        $repo = New-IsolatedRepoRoot 'ignNone'
+        try {
+            Invoke-GitSilent $repo init -q -b main
+            [System.IO.File]::WriteAllText((Join-Path $repo 'keep.txt'), 'x')
+            @(Get-GitIgnoredPath -RepoPath $repo -Path @('keep.txt')).Count | Should -Be 0
+            @(Get-GitIgnoredPath -RepoPath $repo -Path @()).Count | Should -Be 0
+        } finally {
+            Remove-IsolatedRepoRoot -Dir $repo
+        }
+    }
+
+    It 'handles a list larger than a pipe buffer without hanging' {
+        $repo = New-IsolatedRepoRoot 'ignLarge'
+        try {
+            Invoke-GitSilent $repo init -q -b main
+            [System.IO.File]::WriteAllText((Join-Path $repo '.gitignore'), "*.log`n")
+            $paths = @(for ($i = 0; $i -lt 3000; $i++) { "some/fairly/long/directory/name/file-$i.log" })
+            @(Get-GitIgnoredPath -RepoPath $repo -Path $paths).Count | Should -Be 3000
+        } finally {
+            Remove-IsolatedRepoRoot -Dir $repo
+        }
+    }
+}
+
+Describe 'Get-SvnBinaryMimePath (issue #228)' {
+
+    BeforeAll {
+        $script:hasSvn = [bool](Get-Command svnadmin -CommandType Application -ErrorAction SilentlyContinue)
+    }
+
+    It 'maps svn''s absolute answers back to the paths asked about' {
+        if (-not $script:hasSvn) { Set-ItResult -Skipped -Because 'svn not on PATH'; return }
+        $root = New-IsolatedRepoRoot 'mimeBatch'
+        try {
+            $repoDir = Join-Path $root 'repo'
+            $wc = Join-Path $root 'wc'
+            & svnadmin create $repoDir 2>$null
+            $url = 'file:///' + (($repoDir -replace '\\', '/').TrimStart('/'))
+            & svn checkout -q $url $wc 2>$null | Out-Null
+            $null = New-Item -ItemType Directory -Path (Join-Path $wc 'a') -Force
+            $null = New-Item -ItemType Directory -Path (Join-Path $wc 'sp ace') -Force
+            $amp = 'sp ace/x&<y>.txt'
+            foreach ($f in @('b.txt', 'a/b.txt', $amp, 'at@2x.txt', 'plain.txt', 'text.txt')) {
+                [System.IO.File]::WriteAllText((Join-Path $wc $f), "x`n")
+            }
+            Push-Location -LiteralPath $wc
+            try {
+                $ea = $ErrorActionPreference
+                $ErrorActionPreference = 'Continue'
+                & svn add -q a b.txt 'sp ace' 'at@2x.txt@' plain.txt text.txt 2>$null | Out-Null
+                & svn propset -q svn:mime-type application/octet-stream 'a/b.txt' "$amp@" 'at@2x.txt@' 2>$null | Out-Null
+                & svn propset -q svn:mime-type text/x-foo text.txt 2>$null | Out-Null
+                $ErrorActionPreference = $ea
+            } finally {
+                Pop-Location
+            }
+
+            $got = @(Get-SvnBinaryMimePath -Bridge $wc -Path @('b.txt', 'a/b.txt', $amp, 'at@2x.txt', 'plain.txt', 'text.txt') | Sort-Object)
+
+            # b.txt must not be mistaken for a/b.txt, and text/* is not binary.
+            ($got -join '|') | Should -Be ((@('a/b.txt', 'at@2x.txt', $amp) | Sort-Object) -join '|')
+
+            # A target svn cannot read makes the batch incomplete; it is then answered file by file.
+            [System.IO.File]::WriteAllText((Join-Path $wc 'unversioned.txt'), "x`n")
+            @(Get-SvnBinaryMimePath -Bridge $wc -Path @('unversioned.txt', 'a/b.txt', 'plain.txt')) -join '|' | Should -Be 'a/b.txt'
+        } finally {
+            Remove-IsolatedRepoRoot -Dir $root
+        }
+    }
+}
+
 Describe 'svn shim injects --non-interactive (issue #137)' {
     # Everything that makes the `& svn ... 2>$null` call sites safe under EAP=Stop rests on this
     # one property. Without --non-interactive svn can PROMPT, and a prompt is written to stderr on
