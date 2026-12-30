@@ -1,6 +1,6 @@
 # turbo-plugin-dotnet-framework
 
-.NET Framework Web 本機開發雜務 plugin（IIS Express + MSBuild）。`Bryant-Tang/turbo-plugins` marketplace（名稱 `turbo-plugins-claude`）的獨立 plugin。
+.NET Framework Web 本機開發雜務 plugin（IIS Express + MSBuild）。turbo-plugins marketplace 的獨立 plugin。
 
 env-free 設計，集中設定於專案根的 `.turbo-plugin/`（與其它 turbo-plugin 共用）。
 
@@ -145,7 +145,7 @@ target**(糾錯閘:讓你確認操作的是不是對的專案);選擇若與記�
 
 ```
 /plugin marketplace add Bryant-Tang/turbo-plugins
-/plugin install turbo-plugin-dotnet-framework@turbo-plugins-claude
+/plugin install turbo-plugin-dotnet-framework@turbo-plugins
 ```
 
 ## 與其它 turbo-plugin 的關係
