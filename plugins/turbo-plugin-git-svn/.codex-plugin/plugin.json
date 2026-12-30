@@ -8,7 +8,7 @@
     "name": "Bryant Tang"
   },
   "skills": "./skills/",
-  "hooks": "./hooks/hooks.json",
+  "hooks": "./hooks/codex-hooks.json",
   "interface": {
     "displayName": "Turbo git-svn",
     "shortDescription": "在本機用 git 開發，以 SVN 為儲存庫推送與拉取",

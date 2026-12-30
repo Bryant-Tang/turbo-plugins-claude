@@ -1,0 +1,31 @@
+{
+  "description": "turbo-plugin-git-svn 給 Codex 的 hook 宣告(Claude Code 讀的是同目錄的 hooks.json)。內容與 hooks.json 相同,只多了 commandWindows:Codex 在 Windows 上用 cmd.exe 跑 hook 指令,PATH 上的 bash 通常不是 Git Bash(沒有,或是 WSL 的 System32\\bash.exe),所以 Windows 改用 PowerShell 與 Git for Windows 的 bash.exe 的完整路徑。兩者皆 advisory。",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/invoke-sessionstart.sh\"",
+            "commandWindows": "powershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}\\scripts\\hooks\\Invoke-SessionStart.ps1\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/remind-commit-msg.sh\"",
+            "commandWindows": "\"%ProgramFiles%\\Git\\bin\\bash.exe\" \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/remind-commit-msg.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

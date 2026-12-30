@@ -51,12 +51,20 @@ codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
 腳本、測試、SVN 的行為完全相同，差別只在 agent 這一層：
 
 - **呼叫 skill 用 `$`**：`$tp-setup`、`$tp-push-to-svn`（或用 `/skills` 挑選），不是 `/tp-setup`。
-- **`${CLAUDE_PLUGIN_ROOT}` 不會被自動替換。** SKILL 裡的每一條指令都靠它找腳本。Codex 會把它當成 hook 的環境變數，
-  但不會替換 SKILL 內文，所以 SessionStart hook 在 Codex 上會額外告訴 agent 安裝路徑（只在 Codex 上；Claude Code
-  的輸出完全不變）。判斷依據是 Codex 會設 `PLUGIN_ROOT`、Claude Code 會設 `CLAUDECODE=1`。
+- **`${CLAUDE_PLUGIN_ROOT}` 不會被自動替換。** SKILL 裡的每一條指令都靠它找腳本。Codex 會替換 hook 指令裡的它，
+  但不會替換 SKILL 內文。agent 改從 Codex 列出的 **SKILL.md 路徑往上兩層**推出安裝路徑，並先確認那裡真的有本 plugin
+  的檔案（[`assets/agent-compat.md`](assets/agent-compat.md)）。SessionStart hook 在 Codex 上也會告訴 agent 安裝路徑，
+  但那只是輔助：hook 沒被信任或跑不起來時照樣能用。判斷是不是 Codex 的依據是 Codex 會設 `PLUGIN_ROOT`、Claude Code
+  會設 `CLAUDECODE=1`；Claude Code 的輸出完全不變。
+- **Codex 讀的是 `hooks/codex-hooks.json`**（`.codex-plugin/plugin.json` 指定），Claude Code 讀 `hooks/hooks.json`。
+  兩份內容相同，只差 Codex 那份多了 `commandWindows`：Codex 在 Windows 上用 `cmd.exe` 跑 hook 指令，而 PATH 上的
+  `bash` 通常不是 Git Bash（找不到，或是 WSL 的 `System32\bash.exe`），所以 Windows 上 SessionStart 直接用
+  PowerShell 跑 `.ps1`、提醒 commit 訊息的 hook 用 `%ProgramFiles%\Git\bin\bash.exe`。改其中一份時兩份要一起改，
+  `tests/unit/codex-hooks.test.sh` 會比對。
 - **hook 要先信任才會跑。** Codex 對新裝或更新過的 plugin hook 一律先跳過，直到使用者在 `/hooks`（桌面 App 是
-  Settings > Hooks）信任它；信任綁在腳本內容上，所以 plugin 更新改到 hook 腳本時要重新信任。信任之後要**開新的
-  session**，SessionStart 才會帶出安裝路徑。沒有那段訊息時，SKILL 規定 agent 停下來請使用者去信任，不自己推測路徑。
+  Settings > Hooks）信任它；信任綁在腳本內容上，所以 plugin 更新改到 hook 時要重新信任，信任之後要**開新的對話**。
+- **路徑可能有空格**（使用者資料夾名稱）。hook 指令與 agent-compat 規定的指令寫法都把整段路徑加引號，
+  `tests/unit/codex-hooks.test.sh` 會把 plugin 複製到含空格的路徑底下實際跑一遍。
 - **沒有 `AskUserQuestion`。** 每支 SKILL 開頭都指到 [`assets/agent-compat.md`](assets/agent-compat.md)，裡面規定
   agent 要用一般訊息列出問題、**結束這一輪等使用者回答**，不可以自己替使用者選。會寫入 SVN 的步驟靠的就是這一關，
   所以在 Codex 上第一次用之前，請先拿測試用的 SVN repo 確認它真的會停下來。

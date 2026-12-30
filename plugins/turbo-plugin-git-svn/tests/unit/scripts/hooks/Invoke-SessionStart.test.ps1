@@ -18,6 +18,8 @@
 #   3. Codex(PLUGIN_ROOT 有設、CLAUDECODE 沒設)+ non-git:additionalContext 帶出安裝路徑
 #   4. Codex + 沒 marker:提示改成 $tp-setup,同時帶 systemMessage 與 additionalContext
 #   5. Claude Code(CLAUDECODE=1)即使 PLUGIN_ROOT 有值也維持 `{}`
+#   6. 安裝路徑含空格:把 scripts/ 複製到含空格的目錄,照 hooks/codex-hooks.json 的 commandWindows
+#      寫法(`powershell -File "<路徑>"`)從那裡跑;路徑要完整出現在 additionalContext 裡
 #
 # Invoke-Hook 每次都明確設定這兩個變數:測試本身可能就跑在 Codex 或 Claude Code 裡,
 # 繼承下來的值會讓 case 1 / 2 的預期失準。
@@ -78,7 +80,7 @@ BeforeAll {
     }
 
     function Invoke-Hook {
-        param([string]$WorkDir, [string]$PluginRoot = '', [string]$ClaudeCode = '')
+        param([string]$WorkDir, [string]$PluginRoot = '', [string]$ClaudeCode = '', [string]$ScriptPath = '')
         # Start-Process inherits this process's environment, so set (or clear) the two variables
         # the hook branches on for the duration of the call and restore them afterwards.
         $savedRoot = $env:PLUGIN_ROOT
@@ -89,7 +91,8 @@ BeforeAll {
         $tmpStderr = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), "tp-hookerr-$([Guid]::NewGuid().ToString('N')).txt")
         try {
             # Quote -File so a spaced repo/parent path (AE8) survives Start-Process's space-join.
-            $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $script:ScriptUnderTest + '"'))
+            $target = if ($ScriptPath) { $ScriptPath } else { $script:ScriptUnderTest }
+            $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $target + '"'))
             $proc = Start-Process -FilePath 'powershell.exe' `
                 -ArgumentList $argList -WorkingDirectory $WorkDir `
                 -RedirectStandardOutput $tmpStdout `
@@ -192,5 +195,24 @@ Describe 'Invoke-SessionStart' {
         AfterAll { Remove-Sandbox $script:sb7 }
 
         It 'stdout is still {}' { $script:r7.Stdout | Should -Match '^\{\s*\}\s*$' }
+    }
+
+    Context 'Case 6: install path with a space' {
+        BeforeAll {
+            $script:sb8 = New-NonGitSandbox 'hook-ss-spaced'
+            $script:spacedRoot = [System.IO.Path]::Combine($script:sb8, 'user name', 'plugin')
+            $null = New-Item -ItemType Directory -Path $script:spacedRoot -Force
+            $srcScripts = [System.IO.Path]::GetDirectoryName([System.IO.Path]::GetDirectoryName($script:ScriptUnderTest))
+            Copy-Item -LiteralPath $srcScripts -Destination $script:spacedRoot -Recurse
+            $spacedScript = [System.IO.Path]::Combine($script:spacedRoot, 'scripts', 'hooks', 'Invoke-SessionStart.ps1')
+            $script:r8 = Invoke-Hook -WorkDir $script:sb8 -PluginRoot $script:spacedRoot -ScriptPath $spacedScript
+            $script:j8 = $script:r8.Stdout | ConvertFrom-Json
+        }
+        AfterAll { Remove-Sandbox $script:sb8 }
+
+        It 'exits 0' { $script:r8.Exit | Should -Be 0 }
+        It 'context names the whole spaced path' {
+            $script:j8.hookSpecificOutput.additionalContext.Contains($script:spacedRoot) | Should -BeTrue
+        }
     }
 }
