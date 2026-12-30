@@ -1273,6 +1273,53 @@ function Assert-TrustedSvnUrl {
 # Capture happens OUTSIDE the ANSI OutputEncoding scope used for svn — commit subjects are UTF-8
 # (KTD6); callers must invoke this while the console encoding is still the default (UTF-8 capable).
 # Returns the body string ('' when the range has no non-merge commit).
+# Expand an unversioned DIRECTORY into one "A|<tracked|ignored>|<relpath>" line per file inside it.
+#
+# `svn status` reports a directory that is not yet under version control as a SINGLE '?' entry and
+# never recurses into it -- svn's own behaviour, not a defect here. The commit step, however, runs
+# `svn add --parents` (recursive), so every file inside IS committed. That gap made the
+# consolidated confirmation list show 3 folders where 14 files were actually going to SVN
+# (issue #24). The confirmation exists so the user sees the full scope BEFORE the commit rather
+# than reading it back out of the commit output afterwards.
+#
+# Paths are emitted relative to the working copy, matching what `svn status` itself prints, so the
+# SKILL's list never mixes two path shapes.
+#
+# Args: -RemotePath = the bridge working copy; -RelativeDir = the unversioned dir, relative to it.
+function Get-UnversionedDirectoryFiles {
+    param(
+        [Parameter(Mandatory = $true)][string]$RemotePath,
+        [Parameter(Mandatory = $true)][string]$RelativeDir
+    )
+
+    $absDir = [System.IO.Path]::Combine($RemotePath, $RelativeDir)
+    if (-not (Test-Path -LiteralPath $absDir -PathType Container)) { return @() }
+
+    # .git / .svn are metadata, never content to be pushed. A bridge worktree always has both.
+    # Both separators are matched: FullName uses '\' on Windows and '/' under pwsh on Linux, and the
+    # test suite runs on both -- a backslash-only pattern silently stops excluding anything on Linux.
+    $children = @(Get-ChildItem -LiteralPath $absDir -Recurse -File -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch '[\\/]\.(git|svn)[\\/]' } |
+        Sort-Object -Property FullName)
+
+    $rels = New-Object System.Collections.Generic.List[string]
+    foreach ($child in $children) {
+        $rels.Add((Get-RelativePathSafe -From $RemotePath -To $child.FullName))
+    }
+    if ($rels.Count -eq 0) { return @() }
+
+    # One check-ignore for the whole directory, not one per file (issue #228).
+    $ignored = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+    foreach ($ig in @(Get-GitIgnoredPath -RepoPath $RemotePath -Path $rels.ToArray())) { $null = $ignored.Add($ig) }
+
+    $lines = New-Object System.Collections.Generic.List[string]
+    foreach ($childRel in $rels) {
+        $childKind = if ($ignored.Contains($childRel)) { 'ignored' } else { 'tracked' }
+        $lines.Add("A|$childKind|$childRel")
+    }
+    return $lines.ToArray()
+}
+
 # `git check-ignore -q` for many paths at once (issue #228). Full rationale on
 # list_git_ignored_paths in common.sh: a git process per path was minutes of silence on a push of a
 # few thousand files.
@@ -1343,53 +1390,6 @@ function Get-GitIgnoredPath {
         if ($hit) { $ignored.Add($p) }
     }
     return $ignored.ToArray()
-}
-
-# Expand an unversioned DIRECTORY into one "A|<tracked|ignored>|<relpath>" line per file inside it.
-#
-# `svn status` reports a directory that is not yet under version control as a SINGLE '?' entry and
-# never recurses into it -- svn's own behaviour, not a defect here. The commit step, however, runs
-# `svn add --parents` (recursive), so every file inside IS committed. That gap made the
-# consolidated confirmation list show 3 folders where 14 files were actually going to SVN
-# (issue #24). The confirmation exists so the user sees the full scope BEFORE the commit rather
-# than reading it back out of the commit output afterwards.
-#
-# Paths are emitted relative to the working copy, matching what `svn status` itself prints, so the
-# SKILL's list never mixes two path shapes.
-#
-# Args: -RemotePath = the bridge working copy; -RelativeDir = the unversioned dir, relative to it.
-function Get-UnversionedDirectoryFiles {
-    param(
-        [Parameter(Mandatory = $true)][string]$RemotePath,
-        [Parameter(Mandatory = $true)][string]$RelativeDir
-    )
-
-    $absDir = [System.IO.Path]::Combine($RemotePath, $RelativeDir)
-    if (-not (Test-Path -LiteralPath $absDir -PathType Container)) { return @() }
-
-    # .git / .svn are metadata, never content to be pushed. A bridge worktree always has both.
-    # Both separators are matched: FullName uses '\' on Windows and '/' under pwsh on Linux, and the
-    # test suite runs on both -- a backslash-only pattern silently stops excluding anything on Linux.
-    $children = @(Get-ChildItem -LiteralPath $absDir -Recurse -File -Force -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -notmatch '[\\/]\.(git|svn)[\\/]' } |
-        Sort-Object -Property FullName)
-
-    $rels = New-Object System.Collections.Generic.List[string]
-    foreach ($child in $children) {
-        $rels.Add((Get-RelativePathSafe -From $RemotePath -To $child.FullName))
-    }
-    if ($rels.Count -eq 0) { return @() }
-
-    # One check-ignore for the whole directory, not one per file (issue #228).
-    $ignored = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
-    foreach ($ig in @(Get-GitIgnoredPath -RepoPath $RemotePath -Path $rels.ToArray())) { $null = $ignored.Add($ig) }
-
-    $lines = New-Object System.Collections.Generic.List[string]
-    foreach ($childRel in $rels) {
-        $childKind = if ($ignored.Contains($childRel)) { 'ignored' } else { 'tracked' }
-        $lines.Add("A|$childKind|$childRel")
-    }
-    return $lines.ToArray()
 }
 
 # Read the SOURCE BRANCH off a merge commit's own subject. Returns the name, or '' when the
