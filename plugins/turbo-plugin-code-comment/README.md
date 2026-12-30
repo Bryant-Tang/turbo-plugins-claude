@@ -1,6 +1,6 @@
 # turbo-plugin-code-comment
 
-C# 與 JavaScript / TypeScript 的**註解撰寫慣例** skill 集。`Bryant-Tang/turbo-plugins` marketplace（名稱 `turbo-plugins-claude`）的獨立 plugin。
+C# 與 JavaScript / TypeScript 的**註解撰寫慣例** skill 集。turbo-plugins marketplace 的獨立 plugin。
 
 純 skill plugin：**無 script、不碰 `.turbo-plugin/` 專案狀態、無需 setup**——裝了即可用。
 
@@ -15,7 +15,7 @@ C# 與 JavaScript / TypeScript 的**註解撰寫慣例** skill 集。`Bryant-Tan
 
 ```
 /plugin marketplace add Bryant-Tang/turbo-plugins
-/plugin install turbo-plugin-code-comment@turbo-plugins-claude
+/plugin install turbo-plugin-code-comment@turbo-plugins
 ```
 
 裝好後 `/tp-csharp-comment`、`/tp-js-comment` 即可使用（或在相關情境由 agent 依描述觸發）。
