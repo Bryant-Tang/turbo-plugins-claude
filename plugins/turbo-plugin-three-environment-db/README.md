@@ -1,6 +1,6 @@
 # turbo-plugin-three-environment-db
 
-三環境 DB 開發輔助 plugin。`Bryant-Tang/turbo-plugins` marketplace（名稱 `turbo-plugins-claude`）的獨立 plugin。
+三環境 DB 開發輔助 plugin。turbo-plugins marketplace 的獨立 plugin。
 
 ## 內容
 
@@ -186,7 +186,7 @@ branch 名。
 
 ```
 /plugin marketplace add Bryant-Tang/turbo-plugins
-/plugin install turbo-plugin-three-environment-db@turbo-plugins-claude
+/plugin install turbo-plugin-three-environment-db@turbo-plugins
 ```
 
 ## 與其它 turbo-plugin 的關係
