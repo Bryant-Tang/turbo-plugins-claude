@@ -1,6 +1,6 @@
 ---
 name: tp-db-management
-description: 'Use proactively for any database or SQL work: inspecting schema/data/objects, or preparing seed, migration or deployment SQL. Inspect read-only through the DBHub MCP server and write standardised SQL to `<sql_root>/<env>/<slug>/`, or to `<sql_root>/<env>/_modules/` under a fixed filename when the change replaces a whole stored procedure, view, function or trigger. Both sql_root and the environment list come from `[db]` in .turbo-plugin/config.toml, defaulting to `.turbo-plugin/sql` and to local-db/test-db/main-db. Do not bypass this skill by hand-writing SQL or querying another way.'
+description: 'Use proactively for any database or SQL work: inspecting schema/data/objects, or preparing seed, migration or deployment SQL. Inspect through the DBHub MCP server only the environments configured as queryable, write directly only where an environment is configured access = "write" (asking first unless confirm = false), and otherwise write standardised SQL to `<sql_root>/<env>/<slug>/`, or to `<sql_root>/<env>/_modules/` under a fixed filename when the change replaces a whole stored procedure, view, function or trigger. sql_root and the environments come from `[db]` in .turbo-plugin/config.toml. Do not bypass this skill by hand-writing SQL or querying another way.'
 argument-hint: 'Optional: database name 或目標環境（取自 [db] environments）'
 user-invocable: true
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, mcp__tp-dbhub__execute_sql, mcp__tp-dbhub__run_sql, mcp__tp-dbhub__search_objects, mcp__tp-dbhub__list_tables, mcp__tp-dbhub__list_schemas, mcp__tp-dbhub__get_table_schema
@@ -8,23 +8,26 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, mcp__tp-dbh
 
 # tp-db-management
 
+> **不是 Claude Code（例如 Codex、Grok Build）？** 先讀本 plugin 的 `assets/agent-compat.md`：`${CLAUDE_PLUGIN_ROOT}` 與 `AskUserQuestion` 要怎麼替代。
+
 ## Purpose
 
 兩件事：
 
-1. **唯讀檢視資料庫** — 透過 `tp-dbhub` DBHub MCP server 查 schema、資料、stored procedure、function、index 等，幫助理解結構後再改 code。**只讀不寫**。
-2. **標準化 SQL 輸出** — 若工作需要任何寫入側的資料庫異動（補資料 / 改 schema / seed / backfill / migration），不直接透過 MCP 執行寫操作，而是產出標準化 `.sql` 檔，供使用者在各環境手動執行。落點有兩種:**累加型**變更落在 `<sql_root>/<env>/<slug>/`,**取代型**物件(stored procedure / view / function / trigger)落在 `<sql_root>/<env>/_modules/` 的固定檔名。判準見下方「可覆寫物件走固定檔名」。
+1. **檢視資料庫** — 透過 `tp-dbhub` DBHub MCP server 查 schema、資料、stored procedure、function、index 等，幫助理解結構後再改 code。只查設定為可查的環境（見「決定 `<env>`」）。
+2. **標準化 SQL 輸出** — 若工作需要任何寫入側的資料庫異動（補資料 / 改 schema / seed / backfill / migration），產出標準化 `.sql` 檔，供使用者在各環境手動執行。**唯一的例外是設定為 `access = "write"` 的環境**：可以用 `tp-dbhub` 直接執行，規則見「寫入:只有 `write` 環境,而且照 `confirm`」。落點有兩種:**累加型**變更落在 `<sql_root>/<env>/<slug>/`,**取代型**物件(stored procedure / view / function / trigger)落在 `<sql_root>/<env>/_modules/` 的固定檔名。判準見下方「可覆寫物件走固定檔名」。
 
 本 skill 是從舊 dev-flow `db-management` 移植來的 **de-coupled 版本**：移除了所有 spec / work-item /
 `finish-dev` 自動歸檔等 dev-flow 耦合,累加型變更只保留**單一分組鍵** `<slug>`——**有 git 就是當前
 branch 名**,沒有才問使用者。第 1 件事(唯讀檢視)完全不需要 git;需要 git 的是分組鍵,以及固定檔那半的
 基線驗證。
 
-## DBHub MCP server（read-only）
+## DBHub MCP server
 
 - MCP server 名稱：`tp-dbhub`（宣告於 `plugins/turbo-plugin-multi-environment-db/.mcp.json`：用 **node** 跑 `scripts/start-dbhub.js`，它找出設定檔位置後以 npm 套件 `@bytebase/dbhub`（釘死版本）啟動，config 來自 `.turbo-plugin/dbhub.local.toml`）。**需要本機有 Node.js**。
-- 用 `tp-dbhub` 暴露的 **唯讀** MCP tool 查詢：執行查詢的 tool（execute / run SQL）、物件搜尋的 tool（search objects / list tables / get table schema 等）。實際 tool 名稱後綴可能依 DBHub 版本不同，先確認當前 session 暴露的 `tp-dbhub` tool 集再呼叫。
-- **DBHub 連的是環境清單裡的第一個**（開發端那個，預設 `local-db`），不直接連後面任何一個。其餘環境的物件定義差異要靠使用者在目標環境跑你提供的最小唯讀查詢來確認（見下方 Fixed Constraints）。
+- 用 `tp-dbhub` 暴露的 MCP tool 查詢：執行查詢的 tool（execute / run SQL）、物件搜尋的 tool（search objects / list tables / get table schema 等）。實際 tool 名稱後綴可能依 DBHub 版本不同，先確認當前 session 暴露的 `tp-dbhub` tool 集再呼叫。
+- **DBHub 只用來查「可查環境」**，而且每個環境只用它自己 `sources` 裡的 source（查詢 tool 的 source 參數或 tool 名稱後綴會帶 source id）。連不到的環境的物件定義差異要靠使用者在目標環境跑你提供的最小唯讀查詢來確認（見下方 Fixed Constraints）。
+- **在 Claude Code 以外的 agent 上**（Codex、Grok Build）也是同一個 `tp-dbhub`；先讀 `assets/agent-compat.md`。
 
 ## SQL 輸出落點（KTD10 — 關鍵 de-coupling）
 
@@ -84,11 +87,46 @@ branch 名**,沒有才問使用者。第 1 件事(唯讀檢視)完全不需要 g
 
 ### 決定 `<env>`
 
-讀 `.turbo-plugin/config.toml` 的 `[db] environments`,那是一個字串陣列。**跟 `sql_root` 同一個檔、
-同一條理由:只讀 `config.toml`,不要去看 `config.local.toml`。** 環境清單決定的是進版控、要給全隊看的
-產物落在哪裡,不是機器差異。
+讀 `.turbo-plugin/config.toml` 的 `[db] environments`。**跟 `sql_root` 同一個檔、同一條理由:只讀
+`config.toml`,不要去看 `config.local.toml`。** 環境清單決定的是進版控、要給全隊看的產物落在哪裡,
+以及 agent 對每個環境能做什麼,不是機器差異。
 
-**沒有這個 key、或值是空陣列 → 看 `<sql_root>` 底下實際有什麼再決定,不要用一個寫死的清單:**
+它有兩種寫法,**兩種都合法**:
+
+**新格式:每個環境一張表**(`[[db.environments]]`)。
+
+```toml
+[[db.environments]]
+name = "dev-db"            # <sql_root> 底下的資料夾名
+access = "write"           # none（預設）| read | write
+sources = ["AppDb_dev"]    # dbhub.local.toml 的 [[sources]] id
+confirm = true             # 只對 write 有意義;預設 true
+
+[[db.environments]]
+name = "test-db"           # 沒寫 access = none
+
+[[db.environments]]
+name = "main-db"
+access = "read"
+sources = ["AppDb_main"]
+production = true
+```
+
+| 欄位 | 意思 | 沒寫時 |
+|---|---|---|
+| `name` | 資料夾名,原樣使用 | 必填 |
+| `access` | `none`:連不到,要請使用者在該環境代跑查詢;`read`:可以用 `tp-dbhub` 查,改資料一律產出 `.sql` 交給使用者執行;`write`:可以用 `tp-dbhub` 直接執行寫入 | `none` |
+| `sources` | 這個環境在 `dbhub.local.toml` 裡的 source id(可多個)。查詢與執行**只能**用這些 source | 空 |
+| `production` | `true` = production,套用最嚴的守門(基線必須來自它自己、要驗基線 commit),而且不能是 `write` | `false` |
+| `confirm` | `write` 環境執行前要不要先問。`true`:每次先列出要執行的 SQL 等使用者確認;`false`:直接執行 | `true` |
+
+**舊格式:字串陣列**(`environments = ["dev-db", "test-db", "main-db"]`),照舊解讀,等同:
+第一個是 `access = "read"`、`sources` 是 `dbhub.local.toml` 裡的全部 source;中間每一個是 `none`;
+**最後一個是 `production = true`**。只有一個環境時它同時是可查的那個與 production。舊格式沒有任何
+`write` 環境。
+
+**沒有這個 key、或值是空陣列 → 看 `<sql_root>` 底下實際有什麼再決定,不要用一個寫死的清單**,
+然後照舊格式解讀:
 
 | `<sql_root>` 底下的情況 | 用哪一組 | 為什麼 |
 |---|---|---|
@@ -98,33 +136,40 @@ branch 名**,沒有才問使用者。第 1 件事(唯讀檢視)完全不需要 g
 **這跟 `tp-setup` 寫入 `environments` 時用的是同一個判準**,兩邊必須一致 —— 不一致的話,同一個專案
 在「跑過 setup」與「還沒跑過 setup」兩種狀態下會把 SQL 寫到不同的地方,而那個差異沒有任何東西會提醒。
 
-> **為什麼 fallback 不是單純寫死 `["local-db", …]`。** 那樣的話,一個裝了 plugin、跑過舊版 `tp-setup`
-> （所以 config 裡沒有這個 key）、但**還沒產過任何 SQL** 的專案,會被推去建一棵全新的 `local-db/`
-> ——它明明沒有任何既有落點要遷就。判準是「磁碟上有沒有既有的樹」,不是「跑沒跑過 setup」。
->
-> **也不是單純寫死 `["dev-db", …]`。** 那會讓既有專案的落點在升級 plugin 的當下就改掉,而且是靜默的。
+**清單裡的名字就是資料夾名,原樣使用。** 不要幫它加 `-db` 後綴、不要改大小寫、不要把 `/` 正規化掉。
 
-**清單裡的字串就是資料夾名,原樣使用。** 不要幫它加 `-db` 後綴、不要改大小寫、不要把 `/` 正規化掉。
-設 `["dev", "test", "main"]` 的專案,落點就是 `<sql_root>/dev/<slug>/`。
+#### 三種角色:可查、連不到、production
 
-#### 順序就是角色,沒有第二個 key 標記它
+下面整份文件用這三個詞,**都由設定決定,不是由名字或位置猜**:
 
-清單**從開發端排到正式端**。位置是唯一的標記,所以這幾條都靠它:
-
-| 位置 | 角色 | 這份文件後面怎麼用它 |
+| 角色 | 是哪些環境 | 這份文件後面怎麼用它 |
 |---|---|---|
-| **第一個** | 你自己連得到、`tp-dbhub` 唯讀查得到的開發環境 | `SELECT OBJECT_ID(...)` 這類確認可以自己跑;只在開發環境驗證、測完回滾的腳本只落在這裡 |
-| **中間每一個** | 過版路上的環境（測試 / staging …） | 連不到,要請使用者在該環境跑最小唯讀查詢 |
-| **最後一個** | production | 連不到,而且是守門最嚴的一個:基線必須來自它自己、要驗基線 commit |
+| **可查環境** | `access` 是 `read` 或 `write` | `SELECT OBJECT_ID(...)` 這類確認可以自己用 `tp-dbhub` 跑,但**只能用該環境 `sources` 裡的 source** |
+| **連不到的環境** | `access = "none"` | 要請使用者在該環境跑最小唯讀查詢 |
+| **production** | `production = true` | 守門最嚴:基線必須來自它自己、要驗基線 commit;即使它是可查環境,也只查不寫 |
 
-**只有一個環境的清單是合法的**(那就同時是第一個與最後一個,production 的守門照樣適用)。
-**數量不限於三**：兩層、四層都可以,下面每一條規則都是「對清單裡的每一個環境各做一次」,
+清單的**順序**仍然有意義,但只代表過版路線(從開發端排到正式端):「只在開發環境驗證、測完回滾」
+的腳本落在**第一個**環境,「推到某個環境為止」就是清單裡到那個環境為止。順序不決定誰是 production。
+
+**新格式裡沒有任何一個環境標 `production = true` → 停下來問使用者**哪一個是 production(或確認真的
+沒有),請他在 `config.toml` 標好再繼續。不要從名字(`main`、`prod`)或位置自己推。
+
+**數量不限於三**：一個、兩個、四個都可以,下面每一條規則都是「對清單裡的每一個環境各做一次」,
 不假設數量——看到「各環境」「每一個環境」就是這個意思。
 
-**排反了不會有任何錯誤訊息。** 沒有東西驗得出「這個名字聽起來像 production」,所以順序錯的後果是
-守門保護錯對象:production 被當成開發端(於是你會拿它當可以隨便查的環境),開發端被當成 production
-(於是你會為它要求基線 commit)。設定檔的註解有講,但**你讀到一個看起來可疑的順序時要說出來**
-——例如清單是 `["main-db", "test-db", "dev-db"]`,那八成是反的。
+#### 寫入:只有 `write` 環境,而且照 `confirm`
+
+- **只有 `access = "write"` 的環境**可以用 `tp-dbhub` 執行 `INSERT` / `UPDATE` / `DELETE` / DDL,而且只能
+  對該環境 `sources` 裡的 source 執行。其他環境一律產出 `.sql` 檔交給使用者。
+- **`confirm` 沒寫或是 `true`**:執行前先把**完整的** SQL 與目標(環境名、source id)列給使用者,問
+  「要執行嗎?」並結束這一輪等回答。**只有使用者明確選了確認那一項才執行**;略過、取消、關閉、逾時、
+  預設值、「已送出」或含糊的回覆都當成**不執行**。每一批各問一次,不沿用上一次的同意。
+- **`confirm = false`**:直接執行,執行後回報做了什麼(SQL、影響列數)。
+- 同一個變更**也要上其他環境**時,`write` 環境直接執行之外,其他環境照常產出對齊的 `.sql` 檔,
+  `write` 環境不必另外產檔。
+- `start-dbhub.js` 會在啟動時確認:不是 `write` 環境的 source,`dbhub.local.toml` 裡的 `execute_sql`
+  一定是 `readonly = true`,否則 `tp-dbhub` 不啟動。所以 `tp-dbhub` 起得來不代表你可以寫——判斷看這裡的
+  設定,不是看工具會不會報錯。
 
 #### 值不合法就停下來,不要自己修
 
@@ -135,6 +180,9 @@ branch 名**,沒有才問使用者。第 1 件事(唯讀檢視)完全不需要 g
   於是設定字串跟實際資料夾名不同。
 - **含路徑分隔符（`/`、`\`）或 `..` 的成員** —— 環境是 `<sql_root>` 底下的**一層**,不是一段路徑。
 - **重複的成員** —— 兩個一樣的名字會讓「各環境各一份」變成同一個檔寫兩次,而且不會報錯。
+- 以上對新格式的 `name` 一樣適用。新格式另外檢查:`access` 不是 `none` / `read` / `write`;
+  `production` 或 `confirm` 不是 `true` / `false`;`sources` 不是字串陣列;`access` 不是 `none`
+  卻沒有 `sources`;**`production = true` 又 `access = "write"`**;兩種寫法混在一起。
 
 #### 設定改了、目錄還沒改名 → 停下來,這是靜默失敗的入口
 
@@ -334,7 +382,7 @@ feat/B 也改了 USP_XXX →  main-db/feat-B/01-<DB>-調整另一件.sql
 SELECT OBJECT_ID('<schema>.<物件名>');
 ```
 
-清單裡的**第一個**環境可以自己用 `tp-dbhub` 唯讀查;**其餘每一個**環境都要**請使用者在該環境跑這句
+**可查環境**可以自己用 `tp-dbhub` 查(用該環境的 source);**連不到的環境**都要**請使用者在該環境跑這句
 回傳結果**（就是 Fixed Constraints 說的「最小唯讀查詢」）。
 
 **這件事是逐環境判斷的,不是逐物件。** 同一支 SP 完全可能已經上了測試環境、還沒上正式 —— 那它在
@@ -348,7 +396,7 @@ SELECT OBJECT_ID('<schema>.<物件名>');
 
 #### 既有物件:基線必須來自目標環境,而且要驗得到
 
-**這是整個做法最危險的一步。** DBHub 只連清單裡的第一個環境（見 Fixed Constraints）,但 production
+**這是整個做法最危險的一步。** production 通常是連不到的環境（見 Fixed Constraints）,而且就算可查,
 那個環境的 `_modules/` 那份基線**必須是正式環境當下的全文**。拿開發端的全文當基線的話,第一次全文
 覆寫就會把開發中、還沒核准的改動整批推上正式 —— **而且腳本會執行成功,沒有任何警告**。
 
@@ -420,11 +468,11 @@ SELECT OBJECT_ID('<schema>.<物件名>');
 
 ## Fixed Constraints
 
-- 本 repo 所有 DBHub MCP 存取 **皆唯讀**，**絕不** 透過 MCP tool 執行 `INSERT` / `UPDATE` / `DELETE` / `CREATE` / `ALTER` / `DROP` 等寫操作。
-- **DBHub 連線範圍 = 環境清單裡的第一個（開發端，預設 `local-db`）only**，絕不直連它後面的任何一個；其餘環境的物件差異一律靠使用者在該環境跑最小唯讀查詢確認。
-- 任何寫入側需求（資料修正 / schema 變更 / seed / backfill / migration）→ 產 `.sql` 檔到 `<sql_root>/<env>/<slug>/`，**不** 直接寫資料庫。
+- **只有 `access = "write"` 的環境**可以透過 MCP tool 執行 `INSERT` / `UPDATE` / `DELETE` / `CREATE` / `ALTER` / `DROP` 等寫操作，而且要照該環境的 `confirm`；其他環境的 DBHub 存取**皆唯讀**。production 永遠不寫。
+- **DBHub 連線範圍 = 可查環境，各用自己 `sources` 裡的 source**；連不到的環境的物件差異一律靠使用者在該環境跑最小唯讀查詢確認。不要拿 A 環境的 source 去回答 B 環境的問題。
+- 任何寫入側需求（資料修正 / schema 變更 / seed / backfill / migration），目標不是 `write` 環境 → 產 `.sql` 檔到 `<sql_root>/<env>/<slug>/`，**不** 直接寫資料庫。
 - **不要假設各環境結構一致**：欄位、view、stored procedure、function、trigger 都可能依環境不同。
-- 若**第一個環境以外**的腳本依賴某物件定義，而該定義在那個環境可能不同 → 先給使用者一個 **最小唯讀查詢**（最好是簡單 `SELECT`），請他在目標環境跑完回傳結果，再據此 finalize 對應 SQL。**不要** 假裝 DBHub 能檢視那些環境。
+- 若**連不到的環境**的腳本依賴某物件定義，而該定義在那個環境可能不同 → 先給使用者一個 **最小唯讀查詢**（最好是簡單 `SELECT`），請他在目標環境跑完回傳結果，再據此 finalize 對應 SQL。**不要** 假裝 DBHub 能檢視那些環境。
 - **已發佈的 SQL 視為不可變**：已透過 `tp-push-to-svn` 推到 `remote-svn/*` 且已打過 release tag 的 `.sql`，**不得**再編輯舊檔——要修正改走**新檔**（遞增 `<order>` 的新 `.sql`）。SVN history 與 release tag 是永久紀錄，改舊檔會讓已部署環境與版控對不上。
   - **`_modules/` 底下是這條的唯一例外**,固定檔的本質就是一直改同一個檔。這條規則真正的目的（讓
     已部署環境與版控對得上）在固定檔下由別的機制達成:每一版都完整留在 git / SVN history 裡,
@@ -435,11 +483,11 @@ SELECT OBJECT_ID('<schema>.<物件名>');
   - `<slug>/` 底下的一次性檔**仍然適用原規則**,不受這個例外影響。
 - **版控 SQL 不得含敏感資料**：`<sql_root>`（進 git）裡的 `.sql` **不得**包含字面憑證、含密碼的連線字串、或超出該 schema 遷移所需的 PII。連線資訊一律走 gitignored 的 `.turbo-plugin/dbhub.local.toml`；SQL 內需要範例值時用 placeholder，不要寫真實機密 / 個資。
 
-| 環境資料夾（位置 → 角色） | 用途 |
+| 環境資料夾（依過版順序） | 用途 |
 |---|---|
-| **第一個**（預設 `local-db`）的 `<slug>/` | 開發環境驗證、暫時測試資料、或驗證後會回滾的腳本 |
-| **中間每一個**（預設只有 `test-db`）的 `<slug>/` | 過版路上的環境部署腳本（客戶測試環境等） |
-| **最後一個**（預設 `main-db`）的 `<slug>/` | production 部署腳本 |
+| **第一個**（開發端）的 `<slug>/` | 開發環境驗證、暫時測試資料、或驗證後會回滾的腳本 |
+| **其他非 production** 的 `<slug>/` | 過版路上的環境部署腳本（客戶測試環境等） |
+| **`production = true`** 的 `<slug>/` | production 部署腳本 |
 | `<sql_root>/<env>/_modules/` | 該環境已納管的 procedure / view / function / trigger 全文（固定檔名） |
 
 - 環境資料夾、`<slug>` 子資料夾或 `_modules/` 底下的物件類別資料夾不存在時，先建再放腳本。
@@ -479,19 +527,20 @@ SELECT OBJECT_ID('<schema>.<物件名>');
 0. 先確認 `tp-dbhub` 的 MCP tool 這個 session 有沒有暴露出來。**沒有也照樣往下做**：跳過所有查詢步驟，依 repo 內既有的結構定義（`db/*.sql`、migration、entity 類別等）產出 SQL，並在腳本與回報裡標明「未經實際資料庫驗證」。詳見 Decision Rules 的「連不到資料庫時」。
 1. 釐清本次工作相關的是哪個 connected 資料庫。
 2. 若 table / column / procedure / function / index 名稱不確定，先用 `tp-dbhub` 的物件搜尋 MCP tool。
-3. 用 `tp-dbhub` 的查詢 MCP tool **只查最小必要資料**（唯讀）。
+3. 用 `tp-dbhub` 的查詢 MCP tool **只查最小必要資料**（唯讀），只查可查環境、用該環境的 source。
 4. 把資料庫查到的事實轉成需要的 code 變更或實作決策。
 5. 若需要任何寫入側資料庫動作，先決定目標環境範圍：只在開發環境驗證 / 推到中途某個環境為止 /
-   含 production 的完整發佈。
+   含 production 的完整發佈。範圍內有 `access = "write"` 的環境時，那個環境照「寫入:只有 `write`
+   環境,而且照 `confirm`」直接執行（`confirm` 沒寫或 `true` 就先問、等明確確認），其他環境照下面產檔。
 6. **決定落點的兩個變數 `<sql_root>` 與 `<env>`,兩件都做完再建任何資料夾**——落點錯了，後面每一件
    事都落在錯的地方。
    - `<sql_root>`，依「決定 `<sql_root>`」那一節：讀 `[db] sql_root`，沒有就用預設
      `.turbo-plugin/sql`；有值就先驗（拒絕絕對路徑 / 跑出工作區根 / 含 `..` / 前後空白或結尾 `.`），
      基準點是**工作區根**而不是當下目錄，再對算出來的落點跑 `git check-ignore` 確認它沒被擋掉。
-   - `<env>` 清單，依「決定 `<env>`」那一節：讀 `[db] environments`，沒有就用預設
-     `["local-db", "test-db", "main-db"]`；驗過每個成員（是陣列、成員非空、無路徑分隔符 / `..`、
-     無前後空白或結尾 `.`、不重複）。**順序就是角色**：第一個是你查得到的開發端，最後一個是
-     production。接著列一次 `<sql_root>` 底下的實際目錄，**出現清單裡沒有的環境目錄就停下來**
+   - `<env>` 清單，依「決定 `<env>`」那一節：讀 `[db] environments`（新格式或舊的字串陣列），沒有就依
+     磁碟上的既有樹決定；驗過每個成員（名稱非空、無路徑分隔符 / `..`、無前後空白或結尾 `.`、不重複；
+     新格式另驗各欄位）。**角色看設定**：可查環境看 `access`、production 看 `production`（舊格式是
+     第一個可查、最後一個 production）；新格式沒有任何 production 標記就停下來問。接著列一次 `<sql_root>` 底下的實際目錄，**出現清單裡沒有的環境目錄就停下來**
      （多半是改了設定還沒跑改名腳本），不要照著新名字建新目錄、讓舊的那棵樹變成孤兒。
 7. **先分落點,再決定分組鍵。** 逐一看這次要做的每一件變更,問一句「SQL Server 對這種物件有沒有
    `CREATE OR ALTER`」：procedure / view / function / trigger **有** → 走 `_modules/`（第 9 步起）；
@@ -513,7 +562,7 @@ SELECT OBJECT_ID('<schema>.<物件名>');
    `ALTER VIEW` / `ALTER FUNCTION` / `ALTER TRIGGER` / `CREATE OR ALTER`，而該物件**已經納管**，
    那支腳本放錯地方了。
 10. **首次納管 —— 先分岔,再動手。** 用 `SELECT OBJECT_ID('<schema>.<物件名>')` 確認該物件**在這個環境**
-    存不存在（**第一個**環境自己用 `tp-dbhub` 查；**其餘每一個**請使用者在該環境跑並回傳結果）。
+    存不存在（**可查環境**自己用 `tp-dbhub` 查；**連不到的環境**請使用者在該環境跑並回傳結果）。
     **逐環境判斷** —— 同一支 SP 可能在測試環境是既有、在正式是全新。
     - **既有物件**（非 NULL，每個環境各做一次，不要合併步驟）：請使用者用 SSMS「編寫指令碼為 →
       CREATE 至」從**該環境**取全文（**不可**用 `SELECT OBJECT_DEFINITION(...)`）→ 原封不動寫成基線檔
@@ -530,7 +579,7 @@ SELECT OBJECT_ID('<schema>.<物件名>');
     第一個陳述式**，不包 TRY/CATCH、不包交易）。**絕不**用 `DROP` + `CREATE`。
 12. 改完 `_modules/` 的其中一份，**回報其餘每一個環境那幾份的差異狀態**（哪幾份還沒跟上、差在哪），
     但**不要自動複製過去**。
-13. finalize **第一個環境以外**的腳本前，確認相關欄位 / view / procedure / function / trigger 在該環境是否已知相同；若不確定，給使用者最小驗證查詢並等結果。
+13. finalize **連不到的環境**的腳本前，確認相關欄位 / view / procedure / function / trigger 在該環境是否已知相同；若不確定，給使用者最小驗證查詢並等結果。
 14. 目標環境範圍從需求不明顯時，先問再建檔。
 15. 每支腳本適當時加 `USE [DatabaseName]`，statement 依執行順序排，加足夠註解說明特殊步驟 / 回滾預期 / 環境差異。
 16. 多個邏輯變更時優先拆成多支 SQL 檔，除非步驟必須一起執行。
@@ -539,7 +588,8 @@ SELECT OBJECT_ID('<schema>.<物件名>');
 
 ## Decision Rules
 
-- **唯讀存取**：DBHub MCP 只用來查，**永不** 透過 MCP 改資料庫。把 MCP 唯讀存取當成「可以查」不等於「可以略過 SQL 檔交付」。
+- **預設唯讀**：DBHub MCP 只用來查，**只有** `access = "write"` 的環境可以透過 MCP 改資料庫，而且照 `confirm`。把 MCP 可以查當成「可以略過 SQL 檔交付」是錯的；`tp-dbhub` 剛好沒擋住的寫入也不代表可以寫。
+- **寫入確認只認明確的確認**：`confirm` 沒寫或 `true` 時，只有使用者在回覆裡明確選了確認才執行；略過、取消、關閉、逾時、預設值、「已送出」「已接受」或含糊的回覆都當成不執行。
 - **有 git 就不要問**：在 work tree 裡,分組鍵一律是 `git rev-parse --abbrev-ref HEAD` 的結果把 `/` 換 `-`。
   branch 名的價值不只是自動,還有**唯一**——同一件事在不同 session 一定得到同一個字串,問使用者做不到。
 - **detached HEAD 仍然 fail loudly**,不用「問名字」補救:那是使用者在 repo 裡的狀態不對,擋下來是在指出它。

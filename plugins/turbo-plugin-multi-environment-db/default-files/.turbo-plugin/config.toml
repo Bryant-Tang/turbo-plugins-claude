@@ -37,7 +37,7 @@
 #   - 一個環境目錄都沒有 → 用 ["dev-db", "test-db", "main-db"]
 # tp-setup 寫入這個 key 時用的是同一個判準,所以跑不跑 setup 都會得到一樣的落點。
 #
-# **順序有意義:從開發端排到正式端。** 沒有另一個 key 標記誰是誰,位置就是標記:
+# **(這一行字串陣列的寫法)順序有意義:從開發端排到正式端。** 這個寫法沒有另一個 key 標記誰是誰,位置就是標記:
 #   - **第一個** = 你自己連得到、可以用 tp-dbhub 唯讀查的那個開發環境。
 #   - **最後一個** = production。那是最危險的一個,skill 對它有額外的守門
 #     (基線必須來自該環境、要驗基線 commit)。
@@ -59,4 +59,38 @@
 # 預設只印出會改什麼、不動檔案;確認無誤再加 --apply / -Apply。
 #
 # environments = ["dev-db", "test-db", "main-db"]
+#
+# ---- 新格式:每個環境一張表(取代上面那一行,兩種不要並存) ----
+#
+# 想讓 agent 查某個環境以外的資料庫、直接寫入開發庫,或明確指定哪個是 production 時,
+# 改成每個環境一張 [[db.environments]] 表。順序仍然是過版路線(開發端在前)。
+#
+#   name       資料夾名(必填),規則同上
+#   access     "none"(預設):連不到,請使用者代跑查詢
+#              "read":可以用 tp-dbhub 查;改資料一律產出 .sql 由你執行
+#              "write":可以用 tp-dbhub 直接執行寫入
+#   sources    這個環境在 dbhub.local.toml 的 [[sources]] id;access 不是 "none" 時必填
+#   production true = production(最嚴的守門,而且不能是 "write");預設 false
+#   confirm    write 環境執行前要不要先問;預設 true(每次先列出 SQL 等你確認)
+#
+# 新格式裡一定要有一個環境標 production = true(真的沒有 production,就全部標 false),
+# 否則 tp-db-management 會停下來問。
+#
+# 寫入要兩把鑰匙:這裡 access = "write",而且 dbhub.local.toml 裡該 source 的 execute_sql 是
+# readonly = false。不是 write 環境的 source,execute_sql 必須 readonly = true,否則 tp-dbhub 不啟動。
+#
+# [[db.environments]]
+# name = "dev-db"
+# access = "write"
+# sources = ["AppDb_dev"]
+# confirm = true
+#
+# [[db.environments]]
+# name = "test-db"
+#
+# [[db.environments]]
+# name = "main-db"
+# access = "read"
+# sources = ["AppDb_main"]
+# production = true
 # <<< turbo-plugin:db <<<

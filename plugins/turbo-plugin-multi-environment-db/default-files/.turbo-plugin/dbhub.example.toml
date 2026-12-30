@@ -4,6 +4,9 @@
 #   dsn       = 連線字串，格式：sqlserver://<帳號>:<密碼>@<主機或IP>:<埠>/<資料庫名稱>
 #               預設埠為 1433；若使用預設埠可省略（但建議明確填入）
 #   readonly  = true 表示此工具只允許唯讀操作，不可執行 INSERT/UPDATE/DELETE
+#               每個 source 都要有一個 readonly = true 的 execute_sql，否則 tp-dbhub 不啟動
+#               （沒寫 readonly 時 dbhub 預設可寫）。唯一的例外是 .turbo-plugin/config.toml 裡
+#               列在 access = "write" 環境 sources 的 source：那才可以設 readonly = false。
 #   connection_timeout = 連線逾時（秒）。未設定時沿用驅動預設的 15 秒。
 #   lazy      = true 表示啟動時不連線，第一次被查詢時才連。
 #
