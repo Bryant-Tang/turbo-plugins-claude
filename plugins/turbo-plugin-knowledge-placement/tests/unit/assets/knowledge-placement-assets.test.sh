@@ -40,7 +40,7 @@ test_snippet_markers_are_exactly_one_matched_pair() {
 }
 
 # The marker name is load-bearing in BOTH directions: this plugin must replace only its own block,
-# and must never touch the `base` block that git-svn / three-environment-db maintain. Sharing a
+# and must never touch the `base` block that git-svn / multi-environment-db maintain. Sharing a
 # name would make each setup silently overwrite the other's section.
 test_snippet_does_not_reuse_another_plugins_marker_name() {
     if grep -q 'turbo-plugin:begin base' "$SNIPPET"; then
