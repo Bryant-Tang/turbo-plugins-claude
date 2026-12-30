@@ -243,9 +243,11 @@ const npmCli = findNpmCli();
 // through this check again on the way in.
 
 // A deliberately small TOML reader: [table], [[array.table]], `key = value` with strings, booleans,
-// numbers and (multi-line) arrays of those. Enough for the two files this plugin owns the shape of;
-// a construct it does not understand leaves the key unset, which the checks treat as "not proven
-// safe", never as permission.
+// numbers and (multi-line) arrays of those. Enough for the two files this plugin owns the shape of.
+// A VALUE it does not understand leaves the key unset, which the checks treat as "not proven safe".
+// A LINE it does not understand -- a quoted or dotted key, a table header it cannot read, a
+// multi-line string -- throws instead: skipping it could attach the keys that follow to the wrong
+// table, so the whole file counts as unreadable and dbhub does not start.
 function parseTomlLite(text) {
     const root = {};
     let current = root;
@@ -253,6 +255,9 @@ function parseTomlLite(text) {
     for (let i = 0; i < lines.length; i++) {
         let line = stripComment(lines[i]).trim();
         if (!line) continue;
+        if (line.includes('"""') || line.includes("'''")) {
+            throw new Error(`line ${i + 1}: multi-line strings are not supported here; put the value on one line`);
+        }
         let m = /^\[\[\s*([A-Za-z0-9_.-]+)\s*\]\]$/.exec(line);
         if (m) {
             const keys = m[1].split('.');
@@ -268,8 +273,9 @@ function parseTomlLite(text) {
             current = walk(root, m[1].split('.'));
             continue;
         }
+        if (line.startsWith('[')) throw new Error(`line ${i + 1}: cannot read the table header ${line}`);
         m = /^([A-Za-z0-9_-]+)\s*=\s*(.*)$/.exec(line);
-        if (!m) continue;
+        if (!m) throw new Error(`line ${i + 1}: cannot read ${line}; write it as key = value with a bare key`);
         let raw = m[2];
         if (raw.startsWith('[')) {
             // Multi-line array: keep reading until the brackets balance outside of strings.
@@ -366,11 +372,16 @@ function parseValue(raw) {
 
 const ACCESS_VALUES = ['none', 'read', 'write'];
 
-// Returns the list of problems; empty means dbhub may start with this config.
-function checkWriteAccess(dbhubConfigPath) {
+// Returns the list of problems; empty means dbhub may start with this config. dbhubText is the
+// config as read ONCE by the caller: the same bytes are checked here and copied for dbhub, so an
+// edit between the two cannot slip through.
+function checkWriteAccess(dbhubConfigPath, dbhubText) {
     const problems = [];
     const settingsPath = path.join(path.dirname(dbhubConfigPath), 'config.toml');
-    let writable = new Set();
+    const writable = new Set();
+    // Sources named by an environment that is not `write`, or that is production. A source listed
+    // there AND under a write environment is a contradiction, and the safe reading wins.
+    const notWritable = new Set();
     if (isFile(settingsPath)) {
         let settings;
         try {
@@ -407,7 +418,10 @@ function checkWriteAccess(dbhubConfigPath) {
                     problems.push(`${settingsPath}: environment ${label} has sources that are not a list of source ids.`);
                     return;
                 }
-                if (access === 'write') for (const s of env.sources || []) writable.add(s);
+                for (const s of env.sources || []) {
+                    if (access === 'write') writable.add(s);
+                    else notWritable.add(s);
+                }
             });
         }
     }
@@ -415,16 +429,33 @@ function checkWriteAccess(dbhubConfigPath) {
 
     let dbhub;
     try {
-        dbhub = parseTomlLite(fs.readFileSync(dbhubConfigPath, 'utf8'));
+        dbhub = parseTomlLite(dbhubText);
     } catch (e) {
         return [`cannot read ${dbhubConfigPath}: ${e.message}`];
     }
-    const sources = Array.isArray(dbhub.sources) ? dbhub.sources : [];
+    const sources = dbhub.sources;
+    if (!Array.isArray(sources) || sources.length === 0) {
+        return [`${dbhubConfigPath}: no [[sources]] tables found, so there is nothing to check; write each database as a [[sources]] table with an id.`];
+    }
     const tools = Array.isArray(dbhub.tools) ? dbhub.tools : [];
+    const ids = new Set();
     for (const source of sources) {
         const id = source && source.id;
-        if (typeof id !== 'string') continue;
-        if (writable.has(id)) continue;
+        if (typeof id !== 'string' || !id) {
+            problems.push(`${dbhubConfigPath}: a [[sources]] table has no id; every source needs id = "<name>".`);
+            continue;
+        }
+        ids.add(id);
+    }
+    for (const s of writable) {
+        if (notWritable.has(s)) {
+            problems.push(`${settingsPath}: source "${s}" is listed under an environment with access = "write" and also under one that is read-only, none or production; list it under one environment only.`);
+        } else if (!ids.has(s)) {
+            problems.push(`${settingsPath}: source "${s}" is listed under an environment with access = "write", but ${dbhubConfigPath} has no source with that id.`);
+        }
+    }
+    for (const id of ids) {
+        if (writable.has(id) && !notWritable.has(id)) continue;
         const own = tools.filter((t) => t && t.source === id);
         const exec = own.filter((t) => t.name === 'execute_sql');
         if (exec.length === 0) {
@@ -441,17 +472,28 @@ function checkWriteAccess(dbhubConfigPath) {
 }
 
 // Copy the checked config where only this plugin writes, so dbhub's file watcher cannot pick up an
-// unchecked edit. One file per original path, so two projects open at once do not overwrite each
-// other's copy; same project in two sessions writes the same bytes.
-function snapshotConfig(config) {
+// unchecked edit. The name comes from the original path AND the content, so a copy is never
+// rewritten once dbhub may have it open: two sessions on the same project share one file, and an
+// edited config gets a new one. (Replacing a file another process has open fails on Windows.)
+function snapshotConfig(config, bytes) {
     const crypto = require('crypto');
     const dir = path.join(DATA_ROOT, 'configs');
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const name = crypto.createHash('sha256').update(path.resolve(config)).digest('hex').slice(0, 16) + '.toml';
-    const target = path.join(dir, name);
+    const hash = (data) => crypto.createHash('sha256').update(data).digest('hex').slice(0, 16);
+    const target = path.join(dir, `${hash(path.resolve(config))}-${hash(bytes)}.toml`);
+    const same = () => {
+        try { return fs.readFileSync(target).equals(bytes); } catch (e) { return false; }
+    };
+    if (same()) return target;
     const tmp = `${target}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, fs.readFileSync(config), { mode: 0o600 });
-    fs.renameSync(tmp, target);
+    try {
+        fs.writeFileSync(tmp, bytes, { mode: 0o600 });
+        fs.renameSync(tmp, target);
+    } catch (e) {
+        try { fs.unlinkSync(tmp); } catch (ignored) { /* already gone */ }
+        // Another launcher wrote the same copy first: that is the file we wanted.
+        if (!same()) throw e;
+    }
     return target;
 }
 
@@ -459,7 +501,10 @@ function snapshotConfig(config) {
 // know that variable, so an empty or still-literal argument means "use the directory the agent
 // started us in" -- which, measured in Codex (CLI and desktop app, 2026-12-30), is the project.
 function resolveSessionRoot(arg) {
-    if (!arg || /\$\{[^}]*\}/.test(arg)) return process.cwd();
+    if (!arg || /\$\{[^}]*\}/.test(arg)) {
+        say(`tp-dbhub: no project path was passed, so looking in the current directory: ${process.cwd()}`);
+        return process.cwd();
+    }
     return arg;
 }
 
@@ -524,7 +569,14 @@ if (isFile(rootConfig)) {
 // The LOGICAL command, which is what the tests assert: which package, at which version, against
 // which config. Where the package was installed to is an implementation concern, not a contract,
 // and printing it here would make the tests depend on the machine.
-const writeProblems = checkWriteAccess(config);
+let configBytes;
+try {
+    configBytes = fs.readFileSync(config);
+} catch (e) {
+    say(`tp-dbhub: cannot read ${config}: ${e.message}`);
+    process.exit(0);
+}
+const writeProblems = checkWriteAccess(config, configBytes.toString('utf8'));
 if (writeProblems.length) {
     say('tp-dbhub: not starting, because a database the agent must not write to is writable:');
     for (const p of writeProblems) say(`  ${p}`);
@@ -547,7 +599,7 @@ if (dataProblem) {
 }
 
 try {
-    dbhubArgs = ['--transport', 'stdio', '--config', snapshotConfig(config)];
+    dbhubArgs = ['--transport', 'stdio', '--config', snapshotConfig(config, configBytes)];
 } catch (e) {
     say(`tp-dbhub: cannot copy ${config} into ${DATA_ROOT}: ${e.message}`);
     process.exit(0);

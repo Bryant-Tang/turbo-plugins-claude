@@ -47,7 +47,7 @@ tearDown() {
 
 add_config() {   # $1 = directory that should own a config
     mkdir -p "$1/.turbo-plugin"
-    printf 'dsn = "sqlserver://example"\n' > "$1/$CONFIG_REL"
+    printf '[[sources]]\nid = "dev"\ndsn = "sqlserver://example"\n\n[[tools]]\nname = "execute_sql"\nsource = "dev"\nreadonly = true\n' > "$1/$CONFIG_REL"
 }
 
 run_it() { node "$SCRIPT_UNDER_TEST" "$@" --print-command 2>&1; }
@@ -146,11 +146,14 @@ test_missing_or_literal_session_root_uses_cwd() {
     local out rc
     out="$(cd "$WS" && node "$SCRIPT_UNDER_TEST" --print-command 2>&1)"; rc=$?
     assertEquals 'exit 0 with no argument' 0 "$rc"
-    echo "$out" | grep -qF "$WS/$CONFIG_REL"; assertTrue 'no argument: found the config in cwd' $?
+    # node's cwd is in Windows form under Git Bash, so look for the sandbox's own name, not $WS.
+    local here; here="$(basename "$WS")"
+    echo "$out" | grep -A1 -e '--config' | grep -qF "$here"; assertTrue 'no argument: found the config in cwd' $?
+    echo "$out" | grep -q "current directory: .*$here"; assertTrue 'says which directory it used' $?
 
     # shellcheck disable=SC2016
     out="$(cd "$WS" && node "$SCRIPT_UNDER_TEST" '${CLAUDE_PROJECT_DIR}' --print-command 2>&1)"
-    echo "$out" | grep -qF "$WS/$CONFIG_REL"; assertTrue 'literal variable: found the config in cwd' $?
+    echo "$out" | grep -A1 -e '--config' | grep -qF "$here"; assertTrue 'literal variable: found the config in cwd' $?
 }
 
 test_missing_session_root_stops_cleanly() {
@@ -264,6 +267,39 @@ test_bad_values_are_refused() {
     assert_refused 'bad production' "$(run_it "$WS")" 'production = "yes"'
     printf '[[db.environments]]\nname = "dev-db"\nconfirm = "no"\n' | write_settings
     assert_refused 'bad confirm' "$(run_it "$WS")" 'confirm = "no"'
+}
+
+# A source listed under a write environment AND a read-only one: the safe reading wins.
+test_source_in_write_and_read_environment_is_refused() {
+    write_dbhub false
+    printf '[[db.environments]]\nname = "dev-db"\naccess = "write"\nsources = ["Dev"]\n[[db.environments]]\nname = "main-db"\naccess = "read"\nproduction = true\nsources = ["Dev", "Main"]\n' | write_settings
+    assert_refused 'listed twice' "$(run_it "$WS")" 'source "Dev" is listed under an environment with access = "write" and also'
+}
+
+# A typo in a write environment's sources would otherwise make it silently write-less.
+test_unknown_source_in_write_environment_is_reported() {
+    write_dbhub true
+    printf '[[db.environments]]\nname = "dev-db"\naccess = "write"\nsources = ["Dve"]\n' | write_settings
+    assert_refused 'typo' "$(run_it "$WS")" 'has no source with that id'
+}
+
+# What the reader cannot follow must not be read as "nothing to check".
+test_unreadable_dbhub_config_is_refused() {
+    mkdir -p "$WS/.turbo-plugin"
+    printf 'dsn = "sqlserver://example"\n' > "$WS/$CONFIG_REL"
+    assert_refused 'no sources' "$(run_it "$WS")" 'no [[sources]] tables found'
+
+    printf '[[sources]]\ndsn = "sqlserver://example"\n' > "$WS/$CONFIG_REL"
+    assert_refused 'source without id' "$(run_it "$WS")" 'has no id'
+
+    printf '[[sources]]\nid = "Dev"\ndsn = "x"\n[ "tools" ]\nreadonly = true\n' > "$WS/$CONFIG_REL"
+    assert_refused 'odd header' "$(run_it "$WS")" 'cannot read the table header'
+
+    printf '[[sources]]\nid = "Dev"\ndsn = """\nreadonly = true\n"""\n' > "$WS/$CONFIG_REL"
+    assert_refused 'multi-line string' "$(run_it "$WS")" 'multi-line strings are not supported'
+
+    printf '[[sources]]\nid = "Dev"\n"dsn" = "x"\n' > "$WS/$CONFIG_REL"
+    assert_refused 'quoted key' "$(run_it "$WS")" 'with a bare key'
 }
 
 # shellcheck disable=SC1090

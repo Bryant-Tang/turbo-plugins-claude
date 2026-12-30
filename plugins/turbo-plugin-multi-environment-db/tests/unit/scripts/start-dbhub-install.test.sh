@@ -29,7 +29,7 @@ setUp() {
         return
     fi
     mkdir -p "$WS/proj/.turbo-plugin"
-    printf 'dsn = "sqlserver://example"\n' > "$WS/proj/.turbo-plugin/dbhub.local.toml"
+    printf '[[sources]]\nid = "dev"\ndsn = "sqlserver://example"\n\n[[tools]]\nname = "execute_sql"\nsource = "dev"\nreadonly = true\n' > "$WS/proj/.turbo-plugin/dbhub.local.toml"
     export CLAUDE_PLUGIN_DATA="$WS/data"
     export TP_DBHUB_NPM_CLI="$FAKE_NPM"
     export FAKE_NPM_CALLS="$WS/npm-calls"
@@ -58,7 +58,8 @@ test_first_start_installs_then_runs_dbhub() {
     # plugin's data directory, never the user's file (see WHO MAY WRITE in the launcher).
     local used
     used="$(sed -n 's/^FAKE-DBHUB --transport stdio --config //p' "$WS/out")"
-    case "$used" in "$WS/data/configs/"*.toml) true ;; *) false ;; esac
+    # On Windows node reports the path in Windows form (C:\...\data\configs\...), so match the tail only.
+    case "$used" in *data[/\\]configs[/\\]*.toml) true ;; *) false ;; esac
     assertTrue "dbhub was started with a copy in the data directory (got: $used)" $?
     cmp -s "$used" "$WS/proj/.turbo-plugin/dbhub.local.toml"
     assertTrue 'the copy is the resolved config, byte for byte' $?
@@ -249,6 +250,22 @@ test_temp_fallback_is_created_private() {
     root="$(ls -d "$WS/tmp"/turbo-plugin-multi-environment-db-* 2>/dev/null | head -1)"
     [ -n "$root" ]; assertTrue 'fallback directory is per user' $?
     [ -n "$(find "$root" -maxdepth 0 -perm -o+w 2>/dev/null)" ]; assertFalse 'not writable by others' $?
+}
+
+# The copy is named by path AND content: a running dbhub's copy is never rewritten (Windows refuses
+# to replace an open file), and an edited config gets a copy of its own.
+test_copy_is_reused_for_the_same_content_and_new_for_an_edit() {
+    launch
+    local first second third
+    first="$(sed -n 's/^FAKE-DBHUB --transport stdio --config //p' "$WS/out")"
+    launch
+    second="$(sed -n 's/^FAKE-DBHUB --transport stdio --config //p' "$WS/out")"
+    assertEquals 'same content, same copy' "$first" "$second"
+    printf '\n# edited\n' >> "$WS/proj/.turbo-plugin/dbhub.local.toml"
+    launch
+    third="$(sed -n 's/^FAKE-DBHUB --transport stdio --config //p' "$WS/out")"
+    assertNotEquals 'an edit gets a new copy' "$first" "$third"
+    ls "$WS/data/configs/" | grep -q '\.tmp$'; assertFalse 'no temp file left' $?
 }
 
 # shellcheck disable=SC1090

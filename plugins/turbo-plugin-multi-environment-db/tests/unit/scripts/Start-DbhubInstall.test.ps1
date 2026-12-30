@@ -56,7 +56,7 @@ Describe 'start-dbhub install' {
         $script:Ws = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), "turbo-dbhub-inst-$([Guid]::NewGuid().ToString('N').Substring(0,12))")
         $tp = [System.IO.Path]::Combine($script:Ws, 'proj', '.turbo-plugin')
         $null = New-Item -ItemType Directory -Path $tp -Force
-        [System.IO.File]::WriteAllText([System.IO.Path]::Combine($tp, 'dbhub.local.toml'), "dsn = `"sqlserver://example`"`n")
+        [System.IO.File]::WriteAllText([System.IO.Path]::Combine($tp, 'dbhub.local.toml'), "[[sources]]`nid = `"dev`"`ndsn = `"sqlserver://example`"`n`n[[tools]]`nname = `"execute_sql`"`nsource = `"dev`"`nreadonly = true`n")
         $env:CLAUDE_PLUGIN_DATA = [System.IO.Path]::Combine($script:Ws, 'data')
         $env:TP_DBHUB_NPM_CLI = $script:FakeNpm
         $env:FAKE_NPM_CALLS = [System.IO.Path]::Combine($script:Ws, 'npm-calls')
@@ -79,7 +79,7 @@ Describe 'start-dbhub install' {
         $r.Exit | Should -Be 0
         Get-NpmCalls | Should -Be 1
         # dbhub watches its config file, so it is handed a checked COPY in the data directory.
-        $r.Stdout | Should -Match '(?m)^FAKE-DBHUB --transport stdio --config .*configs[\\/][0-9a-f]{16}\.toml'
+        $r.Stdout | Should -Match '(?m)^FAKE-DBHUB --transport stdio --config .*configs[\\/][0-9a-f]{16}-[0-9a-f]{16}\.toml'
         $used = ([regex]::Match($r.Stdout, '(?m)^FAKE-DBHUB --transport stdio --config (.+?)\r?$')).Groups[1].Value
         [System.IO.File]::ReadAllText($used) | Should -Be ([System.IO.File]::ReadAllText([System.IO.Path]::Combine($script:Ws, 'proj', '.turbo-plugin', 'dbhub.local.toml')))
         # stdout is the MCP protocol channel; npm's own chatter must not reach it.

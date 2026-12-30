@@ -52,7 +52,7 @@ BeforeAll {
         param([string]$Owner)
         $tp = [System.IO.Path]::Combine($Owner, '.turbo-plugin')
         $null = New-Item -ItemType Directory -Path $tp -Force
-        [System.IO.File]::WriteAllText([System.IO.Path]::Combine($tp, 'dbhub.local.toml'), "dsn = `"sqlserver://example`"`n")
+        [System.IO.File]::WriteAllText([System.IO.Path]::Combine($tp, 'dbhub.local.toml'), "[[sources]]`nid = `"dev`"`ndsn = `"sqlserver://example`"`n`n[[tools]]`nname = `"execute_sql`"`nsource = `"dev`"`nreadonly = true`n")
     }
 
     function Invoke-Launcher {
@@ -186,6 +186,7 @@ Describe 'start-dbhub' {
             $r = Invoke-Launcher -ScriptArgs @('--print-command') -WorkingDirectory $ws
             $r.Exit | Should -Be 0
             $r.Stdout | Should -Match ([regex]::Escape('dbhub.local.toml'))
+            $r.Combined | Should -Match 'current directory'
             $r2 = Invoke-Launcher -ScriptArgs @('${CLAUDE_PROJECT_DIR}', '--print-command') -WorkingDirectory $ws
             $r2.Stdout | Should -Match ([regex]::Escape($script:DbhubSpec))
         } finally { Remove-Workspace -Dir $ws }
@@ -282,5 +283,37 @@ Describe 'start-dbhub: who may write' {
         (Invoke-Launcher -ScriptArgs @($script:W, '--print-command')).Combined | Should -Match 'use "none", "read" or "write"'
         Write-Settings -Dir $script:W -Body "[[db.environments]]`nname = `"dev-db`"`nconfirm = `"no`"`n"
         (Invoke-Launcher -ScriptArgs @($script:W, '--print-command')).Combined | Should -Match 'confirm = "no"'
+    }
+
+    It 'a source under both a write and a read-only environment is refused' -Skip:(-not $script:HasNode) {
+        Write-Dbhub -Dir $script:W -DevReadonly 'false'
+        Write-Settings -Dir $script:W -Body ("[[db.environments]]`nname = `"dev-db`"`naccess = `"write`"`nsources = [`"Dev`"]`n" +
+            "[[db.environments]]`nname = `"main-db`"`naccess = `"read`"`nproduction = true`nsources = [`"Dev`", `"Main`"]`n")
+        $r = Invoke-Launcher -ScriptArgs @($script:W, '--print-command')
+        $r.Combined | Should -Match ([regex]::Escape('source "Dev" is listed under an environment with access = "write" and also'))
+        $r.Stdout | Should -Not -Match ([regex]::Escape($script:DbhubSpec))
+    }
+
+    It 'an unknown source under a write environment is reported' -Skip:(-not $script:HasNode) {
+        Write-Dbhub -Dir $script:W -DevReadonly 'true'
+        Write-Settings -Dir $script:W -Body "[[db.environments]]`nname = `"dev-db`"`naccess = `"write`"`nsources = [`"Dve`"]`n"
+        (Invoke-Launcher -ScriptArgs @($script:W, '--print-command')).Combined | Should -Match 'has no source with that id'
+    }
+
+    It 'a dbhub config the reader cannot follow is refused' -Skip:(-not $script:HasNode) {
+        $file = [System.IO.Path]::Combine($script:W, '.turbo-plugin', 'dbhub.local.toml')
+        $null = New-Item -ItemType Directory -Path ([System.IO.Path]::Combine($script:W, '.turbo-plugin')) -Force
+        $cases = @(
+            @{ Body = "dsn = `"x`"`n"; Expect = 'no [[sources]] tables found' },
+            @{ Body = "[[sources]]`ndsn = `"x`"`n"; Expect = 'has no id' },
+            @{ Body = "[[sources]]`nid = `"Dev`"`n[ `"tools`" ]`nreadonly = true`n"; Expect = 'cannot read the table header' },
+            @{ Body = "[[sources]]`nid = `"Dev`"`ndsn = `"`"`"`nreadonly = true`n`"`"`"`n"; Expect = 'multi-line strings are not supported' }
+        )
+        foreach ($c in $cases) {
+            [System.IO.File]::WriteAllText($file, $c.Body)
+            $r = Invoke-Launcher -ScriptArgs @($script:W, '--print-command')
+            $r.Combined | Should -Match ([regex]::Escape($c.Expect))
+            $r.Stdout | Should -Not -Match ([regex]::Escape($script:DbhubSpec))
+        }
     }
 }
