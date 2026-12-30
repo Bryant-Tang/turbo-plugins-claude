@@ -1485,17 +1485,19 @@ test_list_git_ignored_paths_falls_back_when_git_cannot_answer() {
 _mk_mime_wc() {
     local tmp="$1"
     svnadmin create "$tmp/repo" >/dev/null 2>&1 || return 1
-    svn checkout -q "file://$tmp/repo" "$tmp/wc" >/dev/null 2>&1 || return 1
+    svn checkout -q "file:///$(cygpath -m "$tmp/repo" 2>/dev/null || echo "$tmp/repo")" "$tmp/wc" >/dev/null 2>&1 || return 1
     mkdir -p "$tmp/wc/a" "$tmp/wc/sp ace"
     printf 'x\n' > "$tmp/wc/b.txt"
     printf 'x\n' > "$tmp/wc/a/b.txt"
-    printf 'x\n' > "$tmp/wc/sp ace/中文&<x>.txt"
+    # '&' comes back as an XML entity ('<' '>' would too, but are not legal file names on Windows).
+    # ASCII on purpose: svn reads argv in the ANSI codepage, which on a Windows runner holds no CJK.
+    printf 'x\n' > "$tmp/wc/sp ace/x&y.txt"
     printf 'x\n' > "$tmp/wc/at@2x.txt"
     printf 'x\n' > "$tmp/wc/plain.txt"
     printf 'x\n' > "$tmp/wc/text.txt"
     ( cd "$tmp/wc" && svn add -q a b.txt 'sp ace' 'at@2x.txt@' plain.txt text.txt ) >/dev/null 2>&1 || return 1
     ( cd "$tmp/wc" \
-        && svn propset -q svn:mime-type application/octet-stream 'a/b.txt' 'sp ace/中文&<x>.txt' 'at@2x.txt@' \
+        && svn propset -q svn:mime-type application/octet-stream 'a/b.txt' 'sp ace/x&y.txt' 'at@2x.txt@' \
         && svn propset -q svn:mime-type text/x-foo text.txt ) >/dev/null 2>&1 || return 1
 }
 
@@ -1504,10 +1506,10 @@ test_list_svn_binary_mime_paths_maps_absolute_answers_back() {
     local tmp out
     tmp="$(mktemp -d)"
     _mk_mime_wc "$tmp" || { fail 'could not build the svn working copy'; rm -rf "$tmp"; return; }
-    out="$(printf '%s\n' 'b.txt' 'a/b.txt' 'sp ace/中文&<x>.txt' 'at@2x.txt' 'plain.txt' 'text.txt' \
+    out="$(printf '%s\n' 'b.txt' 'a/b.txt' 'sp ace/x&y.txt' 'at@2x.txt' 'plain.txt' 'text.txt' \
         | list_svn_binary_mime_paths "$tmp/wc" | LC_ALL=C sort)"
     assertEquals 'binary-marked files only; b.txt is not mistaken for a/b.txt; text/* is not binary' \
-        "$(printf '%s\n' 'a/b.txt' 'at@2x.txt' 'sp ace/中文&<x>.txt' | LC_ALL=C sort)" "$out"
+        "$(printf '%s\n' 'a/b.txt' 'at@2x.txt' 'sp ace/x&y.txt' | LC_ALL=C sort)" "$out"
     rm -rf "$tmp"
 }
 
@@ -1516,7 +1518,7 @@ test_list_svn_binary_mime_paths_agrees_with_per_file_check_across_batches() {
     local tmp out expect i
     tmp="$(mktemp -d)"
     svnadmin create "$tmp/repo" >/dev/null 2>&1
-    svn checkout -q "file://$tmp/repo" "$tmp/wc" >/dev/null 2>&1
+    svn checkout -q "file:///$(cygpath -m "$tmp/repo" 2>/dev/null || echo "$tmp/repo")" "$tmp/wc" >/dev/null 2>&1
     for ((i = 0; i < 450; i++)); do printf 'x\n' > "$tmp/wc/f$i.txt"; done
     ( cd "$tmp/wc" && svn add -q f*.txt && svn propset -q svn:mime-type image/png f7.txt f250.txt f449.txt ) >/dev/null 2>&1
     out="$(for ((i = 0; i < 450; i++)); do echo "f$i.txt"; done | list_svn_binary_mime_paths "$tmp/wc" | LC_ALL=C sort)"

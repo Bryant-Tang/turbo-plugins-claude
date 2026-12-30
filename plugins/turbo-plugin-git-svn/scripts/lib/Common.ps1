@@ -1361,7 +1361,12 @@ function Get-GitIgnoredPath {
             $outTask = $proc.StandardOutput.BaseStream.CopyToAsync($outBuf)
             $errTask = $proc.StandardError.ReadToEndAsync()
             $utf8 = New-Object System.Text.UTF8Encoding($false)
-            $bytes = $utf8.GetBytes((($all -join "`0") + "`0"))
+            # The first entry is a throwaway. Under Windows PowerShell 5.1 the stdin writer is built
+            # on [Console]::InputEncoding, which Core sets to a UTF-8 encoding WITH a BOM, and .NET
+            # Framework writes that BOM into the pipe before our bytes -- so whatever path came first
+            # reached git as "<BOM>path", matched nothing and read as "not ignored". Only the
+            # sentinel can be hurt that way, and the answers are filtered to the paths we asked about.
+            $bytes = $utf8.GetBytes(('.tp-check-ignore-sentinel' + "`0" + ($all -join "`0") + "`0"))
             $proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
             $proc.StandardInput.Close()
             $outTask.Wait()
@@ -1377,7 +1382,9 @@ function Get-GitIgnoredPath {
     }
 
     if ($code -eq 0 -or $code -eq 1) {
-        return @($answer.Split([char]0) | Where-Object { -not [string]::IsNullOrEmpty($_) })
+        $asked = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+        foreach ($a in $all) { $null = $asked.Add($a) }
+        return @($answer.Split([char]0) | Where-Object { -not [string]::IsNullOrEmpty($_) -and $asked.Contains($_) })
     }
 
     $ignored = New-Object System.Collections.Generic.List[string]

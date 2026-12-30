@@ -1543,6 +1543,23 @@ Describe 'Get-GitIgnoredPath (issue #228)' {
         }
     }
 
+    It 'still answers the FIRST path when stdin would get a UTF-8 BOM in front of it' {
+        # Windows PowerShell 5.1 builds a child's stdin writer on [Console]::InputEncoding, and
+        # Core.ps1 sets that to UTF-8 WITH a BOM: the BOM landed in front of the first path, so a
+        # push whose only change was one git-ignored file sent it to SVN anyway.
+        $repo = New-IsolatedRepoRoot 'ignBom'
+        $prevIn = $null
+        try {
+            Invoke-GitSilent $repo init -q -b main
+            [System.IO.File]::WriteAllText((Join-Path $repo '.gitignore'), "*.log`n")
+            try { $prevIn = [Console]::InputEncoding; [Console]::InputEncoding = [System.Text.Encoding]::UTF8 } catch { $prevIn = $null }
+            @(Get-GitIgnoredPath -RepoPath $repo -Path @('build.log')) -join '|' | Should -Be 'build.log'
+        } finally {
+            if ($null -ne $prevIn) { try { [Console]::InputEncoding = $prevIn } catch { } }
+            Remove-IsolatedRepoRoot -Dir $repo
+        }
+    }
+
     It 'treats "none ignored" and empty input as ordinary answers' {
         $repo = New-IsolatedRepoRoot 'ignNone'
         try {
@@ -1585,7 +1602,8 @@ Describe 'Get-SvnBinaryMimePath (issue #228)' {
             & svn checkout -q $url $wc 2>$null | Out-Null
             $null = New-Item -ItemType Directory -Path (Join-Path $wc 'a') -Force
             $null = New-Item -ItemType Directory -Path (Join-Path $wc 'sp ace') -Force
-            $amp = 'sp ace/x&<y>.txt'
+            # '&' and "'" come back as XML entities; '<' '>' would too but are not legal on Windows.
+            $amp = "sp ace/x&'y.txt"
             foreach ($f in @('b.txt', 'a/b.txt', $amp, 'at@2x.txt', 'plain.txt', 'text.txt')) {
                 [System.IO.File]::WriteAllText((Join-Path $wc $f), "x`n")
             }
