@@ -55,6 +55,10 @@ test_cursor_marketplace_lists_plugin() {
     # root [per the Cursor plugin template]; importing this repo with only .claude-plugin/ showed nothing.
     grep -q '"./plugins/turbo-plugin-git-svn"' "$REPO_ROOT/.cursor-plugin/marketplace.json"
     assertTrue '.cursor-plugin/marketplace.json lists this plugin' $?
+    # Grok Build also shows the Claude Code marketplace installed on the same machine, and an
+    # import whose name matched it never appeared as its own section. Keep the names apart.
+    grep -q '"name": "turbo-plugins-claude"' "$REPO_ROOT/.cursor-plugin/marketplace.json"
+    assertFalse '.cursor-plugin/marketplace.json does not reuse the Claude Code marketplace name' $?
 }
 
 test_every_skill_points_to_agent_compat() {
