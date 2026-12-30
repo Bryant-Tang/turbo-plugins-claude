@@ -97,7 +97,7 @@ three-way merge、把衝突寫成 `.from-worktree` 就是 conflict file。與其
 
 ```
 /plugin marketplace add Bryant-Tang/turbo-plugins
-/plugin install turbo-plugin-knowledge-placement@turbo-plugins-claude
+/plugin install turbo-plugin-knowledge-placement@turbo-plugins
 ```
 
 ## 和其它 turbo-plugin 的關係
