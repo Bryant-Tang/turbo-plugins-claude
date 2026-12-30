@@ -209,6 +209,16 @@ plugins/turbo-plugin-git-svn/.codex-plugin/plugin.json'
     assertEquals 'NONE' "$OUT"
 }
 
+test_release_pr_with_cursor_manifest_is_none() {
+    # Same as the Codex manifest: a third `extra-files` entry bumps the Cursor manifest.
+    run_with '.release-please-manifest.json
+plugins/turbo-plugin-git-svn/CHANGELOG.md
+plugins/turbo-plugin-git-svn/.claude-plugin/plugin.json
+plugins/turbo-plugin-git-svn/.codex-plugin/plugin.json
+plugins/turbo-plugin-git-svn/.cursor-plugin/plugin.json'
+    assertEquals 'NONE' "$OUT"
+}
+
 test_release_manifest_alone_is_none() {
     run_with '.release-please-manifest.json'
     assertEquals 'NONE' "$OUT"
