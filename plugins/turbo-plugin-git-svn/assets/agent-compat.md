@@ -77,7 +77,7 @@ Codex 預設的 sandbox 只允許寫入**專案資料夾與暫存目錄**,而且
 本 plugin 的腳本因此分兩類:
 
 - **只讀、不連線**(在 sandbox 裡就能跑):`Get-PushPreflight`、`Test-EncodingSupport`。`Get-SvnLog` 只讀,但 SVN 在網路上時需要連線。
-- **會寫入 `.git`、SVN 或需要連線**(在 sandbox 裡會失敗):建立 bridge、`Build-SvnCommit`(把分支合進 bridge
+- **會寫入 `.git`、SVN 或需要連線**(在 sandbox 裡會失敗):建立 bridge(`Initialize-GitSvnBridge`、`New-RemoteBridge`)、`Build-SvnCommit`(把分支合進 bridge
   worktree)、`Submit-SvnCommit`、`Sync-FromSvn`、`Checkout-SvnBranch`、`New-SvnPath`、`Tag-Release`、
   `Initialize-SvnEolStyle`、`Remove-SvnFile`、`Merge-MainIntoBranches`、`Request-Merge`。SVN 在網路上時,
   連 `svn log` / `svn info` 也需要連線。
