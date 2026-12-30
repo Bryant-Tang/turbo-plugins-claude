@@ -24,19 +24,24 @@ CODEX_MP="$REPO_ROOT/.agents/plugins/marketplace.json"
 CURSOR_MP="$REPO_ROOT/.cursor-plugin/marketplace.json"
 RP_CONFIG="$REPO_ROOT/release-please-config.json"
 
-# Plugin directory names listed in the Codex marketplace ("path": "./plugins/<dir>").
+# JSON is read with jq [present on ubuntu-latest, where tools-tests runs] rather than grep/awk:
+# a text match is tied to the current indentation and key order, and when it drifts it does not go
+# red -- it starts matching the wrong block and passes.
+
+# Plugin directory names listed in the Codex marketplace.
 codex_plugins() {
-    grep -oE '"path"[[:space:]]*:[[:space:]]*"\./plugins/[^"]+"' "$CODEX_MP" \
-        | sed -E 's#.*"\./plugins/([^"]+)"#\1#'
+    jq -r '.plugins[].source.path' "$CODEX_MP" | sed -E 's#^\./plugins/##'
 }
 
-# The release-please package block for one plugin: from its key line up to the closing `},`.
-rp_block() {
-    awk -v key="\"plugins/$1\": {" '
-        index($0, key) { inside = 1 }
-        inside { print }
-        inside && /^    }/ { exit }
-    ' "$RP_CONFIG"
+# The extra-files paths release-please bumps for one plugin.
+rp_extra_paths() {
+    jq -r --arg k "plugins/$1" '.packages[$k]["extra-files"][]?.path' "$RP_CONFIG"
+}
+
+test_jq_is_available() {
+    # Without jq every helper above prints nothing, and the loops below would pass vacuously.
+    command -v jq >/dev/null 2>&1
+    assertTrue 'jq is on PATH' $?
 }
 
 test_codex_marketplace_is_not_empty() {
@@ -49,9 +54,9 @@ test_codex_marketplace_is_not_empty() {
 test_release_please_bumps_every_agent_manifest() {
     local p block missing=''
     for p in $(codex_plugins); do
-        block="$(rp_block "$p")"
-        printf '%s' "$block" | grep -q '"path": "[.]codex-plugin/plugin[.]json"' || missing+=" $p(codex)"
-        printf '%s' "$block" | grep -q '"path": "[.]cursor-plugin/plugin[.]json"' || missing+=" $p(cursor)"
+        block="$(rp_extra_paths "$p")"
+        printf '%s\n' "$block" | grep -qx '[.]codex-plugin/plugin[.]json' || missing+=" $p(codex)"
+        printf '%s\n' "$block" | grep -qx '[.]cursor-plugin/plugin[.]json' || missing+=" $p(cursor)"
     done
     assertEquals "release-please extra-files missing for:$missing" '' "$missing"
 }
@@ -59,7 +64,7 @@ test_release_please_bumps_every_agent_manifest() {
 test_cursor_marketplace_lists_every_codex_plugin() {
     local p missing=''
     for p in $(codex_plugins); do
-        grep -q "\"\./plugins/$p\"" "$CURSOR_MP" || missing+=" $p"
+        jq -r '.plugins[].source' "$CURSOR_MP" | grep -qx "\./plugins/$p" || missing+=" $p"
     done
     assertEquals "not in .cursor-plugin/marketplace.json:$missing" '' "$missing"
 }

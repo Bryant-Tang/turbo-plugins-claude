@@ -158,8 +158,15 @@ foreach ($pair in @(
             $failures.Add("$($pair.Mp) source dir missing: $src")
             continue
         }
-        if (-not (Test-Path -LiteralPath ([System.IO.Path]::Combine($dir, $pair.Manifest)) -PathType Leaf)) {
+        $manifestPath = [System.IO.Path]::Combine($dir, $pair.Manifest)
+        if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
             $failures.Add("$($pair.Mp) lists '$src' but it has no $($pair.Manifest)")
+            continue
+        }
+        $expectedName = Split-Path -Leaf $dir
+        $manifestJson = [System.IO.File]::ReadAllText((Join-Path $repoRoot $manifestPath), [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        if ([string]$manifestJson.name -ne $expectedName) {
+            $failures.Add("$manifestPath has name '$($manifestJson.name)', expected '$expectedName'")
         }
     }
 }
