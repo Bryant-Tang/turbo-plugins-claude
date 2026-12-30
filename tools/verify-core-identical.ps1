@@ -62,6 +62,7 @@ $extraCopySpecs = @(
     @{ Copy = 'tools/tests/lib/shunit2'; Canonical = 'plugins/turbo-plugin-git-svn/tests/lib/shunit2' }
     @{ Copy = 'plugins/turbo-plugin-feedback/assets/agent-compat.md'; Canonical = 'plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md' }
     @{ Copy = 'plugins/turbo-plugin-knowledge-placement/assets/agent-compat.md'; Canonical = 'plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md' }
+    @{ Copy = 'plugins/turbo-plugin-multi-environment-db/assets/agent-compat.md'; Canonical = 'plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md' }
 )
 
 foreach ($spec in $sharedSpecs) {

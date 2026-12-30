@@ -1,0 +1,4 @@
+{
+  "description": "turbo-plugin-multi-environment-db 給 Codex 的 hook 宣告：刻意留空。Claude Code 讀的 hooks/hooks.json 用 bash 執行，Codex 沒有明確指定 hooks 檔時會改讀那份；SessionStart 只是提醒，Codex 上不需要。",
+  "hooks": {}
+}

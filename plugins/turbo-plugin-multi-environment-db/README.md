@@ -1,6 +1,6 @@
 # turbo-plugin-multi-environment-db
 
-多環境 DB 開發輔助 plugin。turbo-plugins-claude marketplace 的獨立 plugin。
+多環境 DB 開發輔助 plugin。turbo-plugins-claude marketplace 的獨立 plugin。**0.7.4 以前叫 `turbo-plugin-three-environment-db`**，從舊名升級見下方「升級」。
 
 ## 內容
 
@@ -26,11 +26,10 @@
   **不接受絕對路徑**——那會讓一個進版控的檔案帶上機器路徑。換了落點時 skill 會先跑 `git check-ignore`
   確認新位置沒有被專案既有的 ignore 規則擋掉；被擋掉的話產出的 SQL 永遠不會出現在 `git status`，
   而那個失敗是完全靜默的。
-- **環境名稱與數量也可自訂** — `.turbo-plugin/config.toml` 的 `[db] environments`，一個字串陣列，
-  裡面的字串**就是** `<sql_root>` 底下那一層的資料夾名（原樣使用，不會再幫你加後綴）。
-  **順序就是角色**：從開發端排到正式端——第一個是 `tp-dbhub` 連得到、可以自己唯讀查的那個，
-  最後一個是 production（守門最嚴的一個）。數量**不限於三個**，兩層或多一層 staging 都可以，
-  skill 的規則都是「對每一個環境各做一次」。
+- **環境名稱、數量與權限都可自訂** — `.turbo-plugin/config.toml` 的 `[db] environments`。可以是一個字串陣列
+  （舊寫法，意思不變），也可以每個環境一張 `[[db.environments]]` 表，分別設定 agent 能不能查、能不能直接寫入、
+  寫入前要不要確認、哪個是 production。見下方「環境的權限」。字串就是 `<sql_root>` 底下那一層的資料夾名
+  （原樣使用，不會再幫你加後綴），數量**不限於三個**，順序是過版路線（從開發端排到正式端）。
 
   **`dev-db` 取代了 `local-db`。** 新專案跑 `tp-setup` 會寫入 `["dev-db", "test-db", "main-db"]`。
   改這個字是因為在多數 .NET / SQL Server 團隊裡，這個環境指的是**內網的開發資料庫**，不是開發者
@@ -50,12 +49,53 @@
 
   **預設是 dry run**，只印出會改什麼；確認無誤再加 `--apply` / `-Apply`。目標名稱已經存在時會停下來
   拒絕合併兩個環境。
-- **`tp-dbhub`** MCP server（`.mcp.json`）— 經 [DBHub](https://github.com/bytebase/dbhub) 連 SQL Server，讓 agent 能查詢資料庫。
+- **`tp-dbhub`** MCP server（`.mcp.json`）— 經 [DBHub](https://github.com/bytebase/dbhub) 連 SQL Server，讓 agent 能查詢資料庫，
+  在設定為可寫的環境也能直接執行寫入。啟動前會檢查「不該寫的資料庫有沒有被設成可寫」，有就不啟動（見「環境的權限」）。
   設定檔的位置由 `scripts/start-dbhub.js` 解析：**工作區根**的 `.turbo-plugin/dbhub.local.toml` 優先；沒有的話往下掃**直屬子資料夾**，剛好一個就用它；
   好幾個就停下來把它們列出來，請你在工作區根放一份指明要用哪個。找不到時**乾淨結束並說明原因**（exit 0，不會讓 MCP server 看起來像掛掉）。
   這一層存在的理由：`${CLAUDE_PROJECT_DIR}` 是 session 開啟的那一層，在「並排放著多個專案」的工作區永遠不會是任何一個專案。
 - **SessionStart advisory hook** — 兩種情況出聲：本機沒有 Node.js（`tp-dbhub` 必然起不來），或在 peer worktree 缺 `dbhub.local.toml`。
   advisory（不 block session），專案未使用 db 時 no-op。
+
+## 環境的權限
+
+每個環境一張表，寫在 `.turbo-plugin/config.toml` 的 `db` 標記區塊裡（取代 `environments = [...]` 那一行，兩種不要並存）：
+
+```toml
+[[db.environments]]
+name = "dev-db"
+access = "write"
+sources = ["AppDb_dev"]
+confirm = true
+
+[[db.environments]]
+name = "test-db"
+
+[[db.environments]]
+name = "main-db"
+access = "read"
+sources = ["AppDb_main"]
+production = true
+```
+
+| 欄位 | 意思 | 沒寫時 |
+|---|---|---|
+| `name` | `<sql_root>` 底下的資料夾名 | 必填 |
+| `access` | `none`：連不到，agent 會請你在該環境代跑查詢；`read`：agent 可以用 `tp-dbhub` 查，改資料一律產出 `.sql` 由你執行；`write`：agent 可以用 `tp-dbhub` 直接執行寫入 | `none` |
+| `sources` | 這個環境在 `dbhub.local.toml` 的 `[[sources]]` id，可多個。`access` 不是 `none` 時必填 | 空 |
+| `production` | `true` 表示 production，套用最嚴的守門，而且不能是 `write` | `false` |
+| `confirm` | `write` 環境執行前要不要先列出 SQL 等你確認 | `true` |
+
+- **預設最保守**：沒寫 `access` 就是連不到；沒寫 `confirm` 就是每次先問。
+- **哪個是 production 要明寫。** 新格式裡沒有任何環境標 `production = true` 時，`tp-db-management` 會停下來請你標，
+  不會從名字或位置猜。字串陣列的舊寫法維持原本的規則：第一個可查、最後一個是 production、哪裡都不直接寫。
+- **寫入要兩把鑰匙**：這裡 `access = "write"`，而且 `dbhub.local.toml` 裡該 source 的 `execute_sql` 設成
+  `readonly = false`。反過來，**不屬於 `write` 環境的 source，`execute_sql` 一定要有 `readonly = true`**
+  （dbhub 對沒寫 `readonly` 的 `execute_sql` 預設是可寫），其他工具也要唯讀，否則 `tp-dbhub` 直接不啟動，
+  並在 `/mcp` 的記錄裡列出要改哪裡。這個檢查只讀這兩個檔，與 agent 怎麼想無關。
+- **改了 `dbhub.local.toml` 要重連 `tp-dbhub`**（`/mcp`）才生效。啟動器把檢查過的設定複製到 plugin 自己的資料夾
+  （`${CLAUDE_PLUGIN_DATA}/configs/`）再交給 dbhub，因為 dbhub 會在設定檔變動時自動重新載入——不這樣做的話，
+  執行中改檔就能繞過檢查。
 
 ## 前置需求
 
@@ -189,6 +229,26 @@ branch 名。
 /plugin install turbo-plugin-multi-environment-db@turbo-plugins-claude
 ```
 
+Codex 與 Grok Build 見下方「在 Codex 與 Grok Build 上使用」。
+
+## 升級
+
+### 從 `turbo-plugin-three-environment-db`（0.7.4 以前的名字）
+
+**專案裡的設定都不用動**：`.turbo-plugin/config.toml`、`dbhub.local.toml`、SQL 目錄、`[db] environments` 字串陣列
+照舊可用，意思也跟以前一樣（只查第一個環境、最後一個是 production、哪裡都不直接寫）。只有 plugin 本身要換：
+
+1. 移除舊的：`/plugin uninstall turbo-plugin-three-environment-db@<marketplace>`
+2. 安裝新的：`/plugin install turbo-plugin-multi-environment-db@<marketplace>`
+3. 專案的 `.claude/settings.json` 若在 `enabledPlugins` 寫了舊名，改成新名。
+4. 第一次啟動會重新下載一次 dbhub（plugin 的資料夾換了），可能逾時一次，在 `/mcp` 重連即可。
+
+**唯一可能要改的地方**：`dbhub.local.toml` 裡若有 source 的 `execute_sql` 是 `readonly = false`，或根本沒寫
+`execute_sql` 那一段，新版的 `tp-dbhub` 會拒絕啟動。改成 `readonly = true`（範本本來就是這樣），或改用新格式、
+把那個環境明寫成 `access = "write"`。
+
+想讓 agent 查更多環境或直接寫入開發庫，再照「環境的權限」改成新格式；不改也完全沒問題。
+
 ## 與其它 turbo-plugin 的關係
 
 與 `turbo-plugin-git-svn`、`turbo-plugin-dotnet-framework`、`turbo-plugin-code-comment` 三者正交、各自獨立安裝。只需要哪塊就裝哪塊。
@@ -196,6 +256,26 @@ branch 名。
 **相依 `turbo-plugin-feedback`**（安裝時自動一起裝上，不必自己裝）：它只有一個 skill `/tp-report-issue`，
 用途是把你遇到的 turbo-plugin bug 或沉默失敗整理成 issue 送出，含**送進 public repo 前的消毒規則**。
 相依宣告不帶版本約束，理由見 `turbo-plugin-feedback/README.md`。
+
+## 在 Codex 與 Grok Build 上使用
+
+本 plugin 也能裝在 Codex（CLI 與桌面 App）與 Grok Build（原 Cursor）上，包含 `tp-dbhub` MCP server。安裝方式見
+repo 根 README 的「用 Codex 安裝」與「用 Grok Build（Cursor）安裝」。skill 的差異寫在
+[`assets/agent-compat.md`](assets/agent-compat.md)（與其他 plugin 共用、逐字相同的一份）：
+
+- **呼叫 skill**：Codex 用 `$tp-db-management`（或 `/skills`），Grok Build 與 Claude Code 一樣用 `/`。
+- **`tp-dbhub` 怎麼找到專案**：這兩個 agent 都不提供 `${CLAUDE_PROJECT_DIR}`，啟動器改用 MCP server 的工作目錄。
+  - **Codex** 不展開 MCP 設定裡的任何 `${…}` 變數，不設工作目錄時會在專案資料夾啟動 server（2026-12-30 Windows
+    CLI 與桌面 App 實測）。所以 `mcp/codex.json` 用一小段 `node -e` 程式，到 Codex 的 plugin 快取
+    （`$CODEX_HOME/plugins/cache/`，預設 `~/.codex`）找本 plugin 最新版本的 `scripts/start-dbhub.js` 來跑。
+    桌面 App 一開啟時另外會在 `~/.codex` 啟動 server 一兩次，那幾次找不到資料庫設定，會安靜結束。
+  - **Grok Build** 會展開 `${CLAUDE_PLUGIN_ROOT}`，`mcp/cursor.json` 直接指到啟動器，專案同樣取工作目錄。**待實測。**
+- **dbhub 安裝在系統暫存資料夾**：這兩個 agent 不提供 `CLAUDE_PLUGIN_DATA`，所以 dbhub 裝在
+  `turbo-plugin-multi-environment-db-<使用者名稱>/`（系統暫存資料夾底下），暫存資料夾被清掉時會重新下載一次。
+- **沒有 SessionStart 提醒**：缺 Node.js 或 peer worktree 缺 `dbhub.local.toml` 時不會在開對話時提醒，由 `tp-setup` 檢查。
+- **寫入確認一律用一般訊息問**，只認你明確選了確認那一項（見 `tp-db-management` 的「寫入」）。
+- **`turbo-plugin-feedback` 要另外裝**：這兩個 agent 沒有 plugin 相依機制。
+- 兩份 manifest 的版本由 release-please 的 `extra-files` 一起更新；MCP 宣告由 `tests/unit/agent-mcp.test.sh` 守住。
 
 ## 測試
 
@@ -207,6 +287,8 @@ branch 名。
   （用 `assets/fake-npm-cli.js` 代替 npm，不下載：首次安裝後啟動 / 第二次不碰 npm / 裝一半的會重裝 /
   失敗時說明原因且不留東西 / 啟動器被砍掉安裝仍會完成 / 死掉的鎖會被接手 / 兩個同時啟動只裝一次 /
   等待中安裝者死掉會接手 / 舊版本會被清掉 / 暫存資料夾退路別人可寫就拒絕）。
+- 寫入權限檢查與專案路徑退路：`tests/unit/scripts/{Start-Dbhub.test.ps1,start-dbhub.test.sh}`。
+- Codex / Grok Build 的 MCP 宣告：`tests/unit/agent-mcp.test.sh`（用假的 Codex plugin 快取跑 `mcp/codex.json` 裡那段啟動程式）。
 - 環境改名腳本測試：`tests/unit/scripts/{Rename-DbEnvironment.test.ps1,rename-db-environment.test.sh}`
   （dry run 不動任何東西 / 目錄與檔頭都改到 / 拒絕合併既有目標 / **詞邊界**——把 `test` 改名成
   `test-db` 不會把既有的 `test-db` 變成 `test-db-db`）。

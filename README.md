@@ -88,7 +88,7 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
 
 ### 用 Codex 安裝
 
-`turbo-plugin-three-environment-db` 以外的 plugin 都支援 Codex（CLI 與桌面 App；Codex 的 VS Code 擴充套件不支援 plugin）。
+所有 plugin 都支援 Codex（CLI 與桌面 App；Codex 的 VS Code 擴充套件不支援 plugin），`turbo-plugin-multi-environment-db` 的 `tp-dbhub` MCP server 也包含在內。
 
 ```
 codex plugin marketplace add Bryant-Tang/turbo-plugins-claude
@@ -96,6 +96,7 @@ codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
 codex plugin add turbo-plugin-dotnet-framework@turbo-plugins-claude
 codex plugin add turbo-plugin-code-comment@turbo-plugins-claude
 codex plugin add turbo-plugin-knowledge-placement@turbo-plugins-claude
+codex plugin add turbo-plugin-multi-environment-db@turbo-plugins-claude
 codex plugin add turbo-plugin-feedback@turbo-plugins-claude
 ```
 

@@ -8,6 +8,8 @@ allowed-tools: Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion
 
 # tp-setup（turbo-plugin-multi-environment-db）
 
+> **不是 Claude Code（例如 Codex、Grok Build）？** 先讀本 plugin 的 `assets/agent-compat.md`：`${CLAUDE_PLUGIN_ROOT}` 與 `AskUserQuestion` 要怎麼替代。
+
 ## Purpose
 
 `turbo-plugin-multi-environment-db` 的設定入口。流程兩層:

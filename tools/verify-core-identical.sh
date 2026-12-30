@@ -67,6 +67,7 @@ extra_copy_specs=(
   "tools/tests/lib/shunit2|plugins/turbo-plugin-git-svn/tests/lib/shunit2"
   "plugins/turbo-plugin-feedback/assets/agent-compat.md|plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md"
   "plugins/turbo-plugin-knowledge-placement/assets/agent-compat.md|plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md"
+  "plugins/turbo-plugin-multi-environment-db/assets/agent-compat.md|plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md"
 )
 
 for spec in "${shared_specs[@]}"; do
