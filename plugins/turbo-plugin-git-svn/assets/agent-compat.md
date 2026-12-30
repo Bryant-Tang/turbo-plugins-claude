@@ -54,15 +54,41 @@ SKILL 寫「`AskUserQuestion`:…」的地方,是要**問使用者並等他回�
 ## 「執行路由」裡的 Bash 工具 / PowerShell 工具
 
 SKILL 的「執行路由」是照 Claude Code 的兩個 shell 工具寫的(Bash 工具跑 `.sh`、PowerShell 工具跑 `.ps1`)。
-只有一個 shell 的 agent 照**要跑哪一支腳本**來對應,判斷 Git Bash 的方式不變:
+只有一個 shell 的 agent 照**要跑哪一支腳本**來對應:
 
 - Linux / macOS → `bash "<安裝路徑>/scripts/<name>.sh" ...`
-- Windows + 有 Git Bash → 用 Git Bash 跑 `.sh`:`& "C:\Program Files\Git\bin\bash.exe" "<安裝路徑>/scripts/<name>.sh" ...`
-  (PowerShell 裡)。**不要**用 PATH 上的 `bash`,那常是 `System32\bash.exe`(WSL),會在 Linux 子系統裡跑、找不到 Windows 的 git / svn。
-- Windows + 沒有 Git Bash → `powershell -NoProfile -ExecutionPolicy Bypass -File "<安裝路徑>\scripts\<Name>.ps1" -Branch <b> ...`
-  (`.ps1` 一律用單破折號、PascalCase 的參數)。
+- **Windows → 一律用 PowerShell 跑 `.ps1`,不要經過 Git Bash:**
+  `powershell -NoProfile -ExecutionPolicy Bypass -File "<安裝路徑>\scripts\<Name>.ps1" -Branch <b> ...`
+  (`.ps1` 一律用單破折號、PascalCase 的參數,例如 `--branch` → `-Branch`、`--repo-root` → `-RepoRoot`)。
+  每支 `.sh` 都有同名的 `.ps1`,行為相同,`.ps1` 內部也不會再呼叫 bash。
+
+為什麼 Windows 不用 Git Bash:Codex 在 Windows 的 sandbox 裡,Git Bash(MSYS2 執行環境)起不來——
+它需要建立的具名物件與共享記憶體被 sandbox 擋下,行程直接結束,**常見的樣子是「沒有任何輸出、exit 1」**
+(openai/codex issue #15016、#54449、#21715)。PATH 上的 `bash` 則常是 `System32\bash.exe`(WSL),同樣不能用。
 
 腳本輸出的 `TP_TOKEN:` 行與 exit code 在兩種跑法下都一樣,SKILL 後續的判斷照常。
+
+**腳本沒有任何輸出就非零結束時,問題在啟動那一層,不在腳本**:本 plugin 的腳本每條失敗路徑都會印出
+`TP_TOKEN:ERROR` 或錯誤原因。這時把**你實際執行的那一行指令**與 exit code 原樣告訴使用者,不要只說「腳本設定有問題」。
+
+## Codex sandbox:哪些步驟需要提高權限
+
+Codex 預設的 sandbox 只允許寫入**專案資料夾與暫存目錄**,而且專案根的 **`.git` 是唯讀的**,網路預設關閉。
+本 plugin 的腳本因此分兩類:
+
+- **只讀、不連線**(在 sandbox 裡就能跑):`Get-PushPreflight`、`Test-EncodingSupport`。`Get-SvnLog` 只讀,但 SVN 在網路上時需要連線。
+- **會寫入 `.git`、SVN 或需要連線**(在 sandbox 裡會失敗):建立 bridge、`Build-SvnCommit`(把分支合進 bridge
+  worktree)、`Submit-SvnCommit`、`Sync-FromSvn`、`Checkout-SvnBranch`、`New-SvnPath`、`Tag-Release`、
+  `Initialize-SvnEolStyle`、`Remove-SvnFile`、`Merge-MainIntoBranches`、`Request-Merge`。SVN 在網路上時,
+  連 `svn log` / `svn info` 也需要連線。
+
+跑第二類腳本時,**直接用 Codex 提高權限(在 sandbox 外執行)的方式**跑那一條指令,並說明原因
+(例如「要寫入 .git 與 SVN」)。不要為了躲開 sandbox 改用別的指令、自己拼 `svn` / `git` 指令,
+或把檔案搬到別處。
+
+**提高權限的核准不等於 SKILL 的確認。** Codex 的權限核准(包括「代我核准」這類自動核准模式)只決定
+這條指令能不能在 sandbox 外跑;SKILL 規定的「SVN 寫入前先問使用者、結束這一輪等回答」照樣要做,
+而且要**先**問完、拿到明確的選項回答,**之後**才送出那條需要提高權限的指令。
 
 ## Read / Write / Edit / Glob / Grep
 

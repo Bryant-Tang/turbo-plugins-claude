@@ -61,6 +61,12 @@ codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
   `bash` 通常不是 Git Bash（找不到，或是 WSL 的 `System32\bash.exe`），所以 Windows 上 SessionStart 直接用
   PowerShell 跑 `.ps1`、提醒 commit 訊息的 hook 用 `%ProgramFiles%\Git\bin\bash.exe`。改其中一份時兩份要一起改，
   `tests/unit/codex-hooks.test.sh` 會比對。
+- **Windows 上一律用 PowerShell 跑 `.ps1`。** Codex 的 Windows sandbox 讓 Git Bash(MSYS2)起不來,症狀是「沒有輸出、
+  exit 1」(openai/codex #15016、#54449)。hook 不在 sandbox 裡跑,所以 commit 提醒仍用 Git Bash;Git for Windows
+  不在 `%ProgramFiles%\Git` 時那個提醒不會出現,不影響其他功能。
+- **sandbox 會擋寫入。** Codex 預設只允許寫專案資料夾與暫存目錄、專案根的 `.git` 唯讀、網路關閉,所以建立 bridge、
+  準備與送出 SVN commit、從 SVN 拉取這類步驟,agent 要用 Codex 的提高權限方式執行。Codex 的權限核准不取代 SKILL
+  在 SVN 寫入前的確認,兩者都要過。
 - **hook 要先信任才會跑。** Codex 對新裝或更新過的 plugin hook 一律先跳過，直到使用者在 `/hooks`（桌面 App 是
   Settings > Hooks）信任它；信任綁在腳本內容上，所以 plugin 更新改到 hook 時要重新信任，信任之後要**開新的對話**。
 - **路徑可能有空格**（使用者資料夾名稱）。hook 指令與 agent-compat 規定的指令寫法都把整段路徑加引號，
