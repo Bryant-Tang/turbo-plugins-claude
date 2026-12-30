@@ -53,7 +53,7 @@ test_codex_bootstrap_runs_newest_version_with_cwd_as_root() {
     code="$(boot_code)"
     out="$(cd "$WS/project" && CODEX_HOME="$WS/codex" node -e "$code" 2>&1)"
     assertEquals "picks 0.10.0 over 0.9.1 [semver, not text] and passes the project" \
-        "ran 0.10.0 root=$(cd "$WS/project" && pwd) extra=3" "$out"
+        "ran 0.10.0 root=$(cd "$WS/project" && node -p 'process.cwd()') extra=3" "$out"   # Windows form on Windows
 }
 
 test_codex_bootstrap_without_install_exits_0_and_says_so() {
