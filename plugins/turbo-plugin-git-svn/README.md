@@ -57,13 +57,16 @@ codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
   但那只是輔助：hook 沒被信任或跑不起來時照樣能用。判斷是不是 Codex 的依據是 Codex 會設 `PLUGIN_ROOT`、Claude Code
   會設 `CLAUDECODE=1`；Claude Code 的輸出完全不變。
 - **Codex 讀的是 `hooks/codex-hooks.json`**（`.codex-plugin/plugin.json` 指定），Claude Code 讀 `hooks/hooks.json`。
-  兩份內容相同，只差 Codex 那份多了 `commandWindows`：Codex 在 Windows 上用 `cmd.exe` 跑 hook 指令，而 PATH 上的
-  `bash` 通常不是 Git Bash（找不到，或是 WSL 的 `System32\bash.exe`），所以 Windows 上 SessionStart 直接用
-  PowerShell 跑 `.ps1`、提醒 commit 訊息的 hook 用 `%ProgramFiles%\Git\bin\bash.exe`。改其中一份時兩份要一起改，
-  `tests/unit/codex-hooks.test.sh` 會比對。
+  兩份內容相同，只差 Codex 那份多了 `commandWindows`：Codex 在 Windows 上用使用者的 shell 跑 hook 指令（通常是
+  PowerShell，沒有時才是 `cmd.exe`），而 PATH 上的 `bash` 通常不是 Git Bash（找不到，或是 WSL 的
+  `System32\bash.exe`）。所以 Windows 上 SessionStart 直接用 PowerShell 跑 `.ps1`，提醒 commit 訊息的 hook 則由
+  PATH 上的 `git` 叫它自己附的 bash（`git -c alias.…="!bash" …`），Git 裝在哪裡都找得到。這兩條都以**不加引號的
+  指令名**開頭：PowerShell 把開頭加引號的路徑當成字串，整行會語法錯誤，也不展開 `%ProgramFiles%`，而 Codex 不會
+  回報這種失敗，hook 就是默默不跑（openai/codex #63830）。改其中一份時兩份要一起改，
+  `tests/unit/codex-hooks.test.sh` 會比對，也會擋開頭加引號或用 `%變數%` 的寫法。
 - **Windows 上一律用 PowerShell 跑 `.ps1`。** Codex 的 Windows sandbox 讓 Git Bash(MSYS2)起不來,症狀是「沒有輸出、
-  exit 1」(openai/codex #15016、#54449)。hook 不在 sandbox 裡跑,所以 commit 提醒仍用 Git Bash;Git for Windows
-  不在 `%ProgramFiles%\Git` 時那個提醒不會出現,不影響其他功能。
+  exit 1」(openai/codex #15016、#54449)。hook 不在 sandbox 裡跑,所以 commit 提醒仍用 Git 附的 bash;PATH 上
+  沒有 `git` 時那個提醒不會出現,不影響其他功能。
 - **sandbox 會擋寫入。** Codex 預設只允許寫專案資料夾與暫存目錄、專案根的 `.git` 唯讀、網路關閉,所以建立 bridge、
   準備與送出 SVN commit、從 SVN 拉取這類步驟,agent 要用 Codex 的提高權限方式執行。Codex 的權限核准不取代 SKILL
   在 SVN 寫入前的確認,兩者都要過。
