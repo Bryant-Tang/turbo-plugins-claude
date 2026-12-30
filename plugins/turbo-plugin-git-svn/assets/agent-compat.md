@@ -77,7 +77,7 @@ SKILL 的「執行路由」是照 Claude Code 的兩個 shell 工具寫的(Bash 
   (`.ps1` 一律用單破折號、PascalCase 的參數,例如 `--branch` → `-Branch`、`--repo-root` → `-RepoRoot`)。
   每支 `.sh` 都有同名的 `.ps1`,行為相同,`.ps1` 內部也不會再呼叫 bash。
 
-為什麼 Windows 不用 Git Bash:Codex 在 Windows 的 sandbox 裡(Cursor 的 sandbox 也有同類回報),Git Bash(MSYS2 執行環境)起不來——
+為什麼 Windows 不用 Git Bash:Codex 在 Windows 的 sandbox 裡(Cursor 論壇也有「Git Bash 在 Windows 的 sandbox 裡失敗」的回報;Cursor 上未實測,保守起見同樣用 PowerShell),Git Bash(MSYS2 執行環境)起不來——
 它需要建立的具名物件與共享記憶體被 sandbox 擋下,行程直接結束,**常見的樣子是「沒有任何輸出、exit 1」**
 (openai/codex issue #15016、#54449、#21715)。PATH 上的 `bash` 則常是 `System32\bash.exe`(WSL),同樣不能用。
 

@@ -36,8 +36,13 @@ test_cursor_hooks_file_is_cursor_format() {
     # override, and the plugin no longer depends on any hook to find its scripts.
     local f="$PLUGIN_ROOT/hooks/cursor-hooks.json"
     assertTrue 'hooks/cursor-hooks.json exists' "[ -f '$f' ]"
-    grep -q '"version": 1' "$f"; assertTrue 'cursor-hooks.json declares version 1' $?
-    grep -q '"SessionStart"\|"PreToolUse"' "$f"; assertFalse 'no Claude Code event names in the Cursor file' $?
+    grep -Eq '"version"[[:space:]]*:[[:space:]]*1' "$f"; assertTrue 'cursor-hooks.json declares version 1' $?
+    # Cursor event keys are camelCase (sessionStart, preToolUse, ...); Claude Code's are PascalCase.
+    # Any capitalised key other than none at all means someone pasted the Claude Code shape in here.
+    grep -Eq '"[A-Z][A-Za-z]*"[[:space:]]*:' "$f"; assertFalse 'no PascalCase (Claude Code) event keys in the Cursor file' $?
+    # The manifest's pointer to this file is what keeps Cursor off hooks/hooks.json. It cannot be
+    # asserted here: .cursor-plugin/plugin.json is inert (release-please output) and reading it
+    # fails test_no_test_reads_an_inert_file. Same constraint as the Codex manifest above.
 }
 
 test_codex_marketplace_lists_plugin() {
