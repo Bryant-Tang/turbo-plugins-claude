@@ -101,17 +101,16 @@ codex plugin add turbo-plugin-feedback@turbo-plugins-claude
 
 只裝需要的那幾行即可。**`turbo-plugin-feedback` 要自己裝**：Codex 沒有 plugin 相依機制，不會像 Claude Code 那樣自動帶上。
 
-裝好之後開一個新的 Codex session，呼叫 skill 用 `$`（例如 `$tp-setup`），或用 `/skills` 挑選。
-`turbo-plugin-git-svn` 有兩個 hook：啟動時若提示需要審核，在 CLI 打 `/hooks`（桌面 App 是 Settings > Hooks）信任它們，
-**再開一個新的 session**，然後在專案目錄執行 `$tp-setup`；plugin 更新之後若又提示審核，照同樣步驟重新信任。
-其他 plugin 沒有 hook。與 Claude Code 的差異見各 plugin README 的「在 Codex 與 Grok Build 上使用」
-（git-svn 是「在 Codex 上使用」）。
+### 用 Grok Build（Cursor）安裝
 
-### 用 Grok Build（Cursor）安裝（個人本機安裝）
+支援的 plugin 同 Codex。**`turbo-plugin-feedback` 要自己裝**：Grok Build 沒有 plugin 相依機制。
 
-支援的 plugin 同 Codex。不需要團隊方案：把要用的 plugin 資料夾放進 `~/.cursor/plugins/local/`，再執行
-**Developer: Reload Window** 或重開 Grok Build。下面以 `turbo-plugin-git-svn` 為例，其他 plugin 把資料夾名稱換掉即可；
-**`turbo-plugin-feedback` 同樣要自己複製**（Grok Build 沒有 plugin 相依機制）。Windows（PowerShell）：
+**從 GitHub 匯入（建議，免費方案可用）**：左側「自訂」→「新增市集」→「匯入 GitHub 儲存庫」，貼上
+`https://github.com/Bryant-Tang/turbo-plugins-claude`，在出現的「Turbo Plugins」區塊裡連接要用的 plugin。
+匯入只讀 `main`，貼分支網址也一樣；清單來自 repo 根的 `.cursor-plugin/marketplace.json`，只列有支援 Grok Build 的 plugin。
+
+**個人本機安裝**：不需要團隊方案，把要用的 plugin 資料夾放進 `~/.cursor/plugins/local/`，再執行
+**Developer: Reload Window** 或重開 Grok Build。下面以 `turbo-plugin-git-svn` 為例，其他 plugin 把資料夾名稱換掉即可。Windows（PowerShell）：
 
 ```
 git clone https://github.com/Bryant-Tang/turbo-plugins-claude "$env:USERPROFILE\turbo-plugins-claude"
