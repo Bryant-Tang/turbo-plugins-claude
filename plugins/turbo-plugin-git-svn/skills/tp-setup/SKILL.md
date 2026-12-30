@@ -381,7 +381,7 @@ setup 之後、第一次 push 之前最該處理、也最容易被漏掉的一�
 
 ## Decision Rules
 
-- **`CLAUDE.md` 的 base 區塊也要寫進 `AGENTS.md` 的兩種情況**:① 在 Codex 這類讀 `AGENTS.md`、不讀 `CLAUDE.md`
+- **`CLAUDE.md` 的 base 區塊也要寫進 `AGENTS.md` 的兩種情況**:① 在 Codex、Cursor 這類讀 `AGENTS.md`、不一定讀 `CLAUDE.md`
   的 agent 上執行時;② 在 Claude Code 上執行、但專案根**已經有** `AGENTS.md` 時(表示團隊裡有人用那類 agent)。
   兩個檔案寫的是**同一個** base 區塊、同一組標記、同樣 idempotent(已有就整段取代,不長出第二組);`CLAUDE.md`
   照寫,讓用 Claude Code 的同事也讀得到。兩種情況都不符時**不要**新建 `AGENTS.md`——在只用 Claude Code 的專案

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# codex-manifest.test.sh (shUnit2) — what lets Codex install this plugin must stay wired up.
+# codex-manifest.test.sh (shUnit2) — what lets Codex and Cursor install this plugin must stay wired up.
 #
 # release-please bumps `.claude-plugin/plugin.json` and, through a second `extra-files` entry,
 # `.codex-plugin/plugin.json`. If that second entry is ever dropped, Codex keeps reporting the old
@@ -19,6 +19,25 @@ SHUNIT2="$PLUGIN_ROOT/tests/lib/shunit2"
 test_release_please_bumps_codex_manifest() {
     grep -q '"path": "[.]codex-plugin/plugin[.]json"' "$REPO_ROOT/release-please-config.json"
     assertTrue 'release-please-config.json has an extra-files entry for .codex-plugin/plugin.json' $?
+}
+
+test_release_please_bumps_cursor_manifest() {
+    # Same reasoning as the Codex entry: a third `extra-files` entry keeps .cursor-plugin/plugin.json
+    # on the released version. Without it a Cursor install reports a stale version forever.
+    grep -q '"path": "[.]cursor-plugin/plugin[.]json"' "$REPO_ROOT/release-please-config.json"
+    assertTrue 'release-please-config.json has an extra-files entry for .cursor-plugin/plugin.json' $?
+}
+
+test_cursor_hooks_file_is_cursor_format() {
+    # .cursor-plugin/plugin.json points `hooks` here. Without that pointer Cursor would discover
+    # hooks/hooks.json by default -- Claude Code's format, not Cursor's. This file must stay in
+    # Cursor's shape (`"version": 1` + a `hooks` object). It is deliberately empty for now: Cursor
+    # runs hook commands through PowerShell on Windows and through sh elsewhere, with no per-OS
+    # override, and the plugin no longer depends on any hook to find its scripts.
+    local f="$PLUGIN_ROOT/hooks/cursor-hooks.json"
+    assertTrue 'hooks/cursor-hooks.json exists' "[ -f '$f' ]"
+    grep -q '"version": 1' "$f"; assertTrue 'cursor-hooks.json declares version 1' $?
+    grep -q '"SessionStart"\|"PreToolUse"' "$f"; assertFalse 'no Claude Code event names in the Cursor file' $?
 }
 
 test_codex_marketplace_lists_plugin() {

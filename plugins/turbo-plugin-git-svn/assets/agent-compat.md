@@ -1,28 +1,35 @@
 # 在 Claude Code 以外的 agent 上執行這些 SKILL
 
-本 plugin 的 SKILL 以 Claude Code 的寫法撰寫,但也能在 **Codex** 上執行。每支 SKILL 開頭都指到這份檔。
+本 plugin 的 SKILL 以 Claude Code 的寫法撰寫,但也能在 **Codex** 與 **Cursor** 上執行。每支 SKILL 開頭都指到這份檔。
 **在 Claude Code 上讀到這裡就可以跳過**:下面每一條描述的都是 Claude Code 本來就會自己處理的事。
 
 ## `${CLAUDE_PLUGIN_ROOT}`:先換成安裝路徑再執行
 
 SKILL 裡的每一條指令都用 `${CLAUDE_PLUGIN_ROOT}` 指到本 plugin 的安裝位置。Claude Code 會在載入 SKILL
-時自動替換,**Codex 不會**:原樣丟進 shell 會展開成空字串,變成 `bash "/scripts/xxx.sh"`,找不到檔案。
+時自動替換,**Codex 與 Cursor 不會**:原樣丟進 shell 會展開成空字串,變成 `bash "/scripts/xxx.sh"`,找不到檔案。
 
 **安裝路徑從哪裡來**(只用 agent 環境**明確給你**的路徑,不要自己推測):
 
 1. **主要來源:SKILL.md 本身的路徑。** Codex 列出可用 skill 時會附上每支 `SKILL.md` 的完整路徑
-   (例如 `…/turbo-plugin-git-svn/<版本>/skills/tp-push-to-svn/SKILL.md`)。安裝路徑就是它**往上兩層**的目錄
+   (例如 `…/turbo-plugin-git-svn/<版本>/skills/tp-push-to-svn/SKILL.md`);Cursor 則是你開啟這份 `SKILL.md`
+   時用的完整路徑(本機安裝在 `~/.cursor/plugins/local/turbo-plugin-git-svn/skills/<skill 名稱>/SKILL.md`)。安裝路徑就是它**往上兩層**的目錄
    (去掉 `skills/<skill 名稱>/SKILL.md`)。
-2. **輔助來源:SessionStart hook 的訊息**(「turbo-plugin-git-svn 安裝在 …」)。hook 沒被信任或在這台機器上
+2. **輔助來源(只有 Codex):SessionStart hook 的訊息**(「turbo-plugin-git-svn 安裝在 …」)。hook 沒被信任或在這台機器上
    跑不起來時就不會有這段,所以不能只靠它。
 3. **執行任何指令前先確認推出來的位置真的是本 plugin**:`<安裝路徑>/assets/agent-compat.md` 與
    `<安裝路徑>/scripts/build-svn-commit.sh` 兩個檔案都要存在(用你讀檔或列目錄的方式確認,不要執行它們)。
    兩個來源都有、但指向不同位置時,以 SKILL.md 推出、且通過這個確認的那個為準,並告訴使用者兩者不一致。
 
-**兩個來源都沒有,或確認不通過,就停下來,不要猜。** 不要執行任何指令,直接告訴使用者:「我找不到
-turbo-plugin-git-svn 的安裝位置(看不到 skill 的檔案路徑,hook 也沒有回報;可能是 hook 還沒被信任,或在這台
-機器上執行失敗)。請在 Codex CLI 打 `/hooks`(桌面 App 是 **Settings > Hooks**)確認它的兩個 hook 已信任並開啟,
-然後**開一個新的對話**再叫我一次。」然後結束這一輪。推測出來的路徑如果錯了,最好的情況是找不到檔案,最壞的
+**兩個來源都沒有,或確認不通過,就停下來,不要猜。** 不要執行任何指令,直接告訴使用者你找不到
+turbo-plugin-git-svn 的安裝位置,然後結束這一輪:
+
+- Codex:「看不到 skill 的檔案路徑,hook 也沒有回報;可能是 hook 還沒被信任,或在這台機器上執行失敗。請在 Codex CLI
+  打 `/hooks`(桌面 App 是 **Settings > Hooks**)確認它的兩個 hook 已信任並開啟,然後**開一個新的對話**再叫我一次。」
+- Cursor:「請確認 plugin 資料夾在 `~/.cursor/plugins/local/turbo-plugin-git-svn`(Windows 是
+  `%USERPROFILE%\.cursor\plugins\local\turbo-plugin-git-svn`),裡面有 `skills`、`scripts`、`assets` 三個資料夾,
+  然後執行 **Developer: Reload Window** 或重開 Cursor,再開一個新的對話叫我一次。」
+
+推測出來的路徑如果錯了,最好的情況是找不到檔案,最壞的
 情況是跑到別的版本的腳本,而這些腳本會寫入 SVN。
 
 **路徑一律整段加引號。** 安裝路徑常在使用者資料夾底下,資料夾名稱可能有空格(例如 `C:/Users/<名字 姓氏>/…`)。
@@ -76,7 +83,7 @@ SKILL 的「執行路由」是照 Claude Code 的兩個 shell 工具寫的(Bash 
   (`.ps1` 一律用單破折號、PascalCase 的參數,例如 `--branch` → `-Branch`、`--repo-root` → `-RepoRoot`)。
   每支 `.sh` 都有同名的 `.ps1`,行為相同,`.ps1` 內部也不會再呼叫 bash。
 
-為什麼 Windows 不用 Git Bash:Codex 在 Windows 的 sandbox 裡,Git Bash(MSYS2 執行環境)起不來——
+為什麼 Windows 不用 Git Bash:Codex 在 Windows 的 sandbox 裡(Cursor 的 sandbox 也有同類回報),Git Bash(MSYS2 執行環境)起不來——
 它需要建立的具名物件與共享記憶體被 sandbox 擋下,行程直接結束,**常見的樣子是「沒有任何輸出、exit 1」**
 (openai/codex issue #15016、#54449、#21715)。PATH 上的 `bash` 則常是 `System32\bash.exe`(WSL),同樣不能用。
 
@@ -85,9 +92,10 @@ SKILL 的「執行路由」是照 Claude Code 的兩個 shell 工具寫的(Bash 
 **腳本沒有任何輸出就非零結束時,問題在啟動那一層,不在腳本**:本 plugin 的腳本每條失敗路徑都會印出
 `TP_TOKEN:ERROR` 或錯誤原因。這時把**你實際執行的那一行指令**與 exit code 原樣告訴使用者,不要只說「腳本設定有問題」。
 
-## Codex sandbox:哪些步驟需要提高權限
+## Codex / Cursor 的 sandbox:哪些步驟需要提高權限
 
 Codex 預設的 sandbox 只允許寫入**專案資料夾與暫存目錄**,而且專案根的 **`.git` 是唯讀的**,網路預設關閉。
+Cursor 的 sandbox 也只允許寫專案資料夾與暫存目錄、網路預設拒絕,並保護 `.git/config`、`.git/hooks` 等檔案。
 本 plugin 的腳本因此分兩類:
 
 - **只讀、不連線**(在 sandbox 裡就能跑):`Get-PushPreflight`、`Test-EncodingSupport`。`Get-SvnLog` 只讀,但 SVN 在網路上時需要連線。
@@ -96,11 +104,11 @@ Codex 預設的 sandbox 只允許寫入**專案資料夾與暫存目錄**,而且
   `Initialize-SvnEolStyle`、`Remove-SvnFile`、`Merge-MainIntoBranches`、`Request-Merge`。SVN 在網路上時,
   連 `svn log` / `svn info` 也需要連線。
 
-跑第二類腳本時,**直接用 Codex 提高權限(在 sandbox 外執行)的方式**跑那一條指令,並說明原因
+跑第二類腳本時,**直接用你這個 agent 提高權限(在 sandbox 外執行)的方式**跑那一條指令,並說明原因
 (例如「要寫入 .git 與 SVN」)。不要為了躲開 sandbox 改用別的指令、自己拼 `svn` / `git` 指令,
 或把檔案搬到別處。
 
-**提高權限的核准不等於 SKILL 的確認。** Codex 的權限核准(包括「代我核准」這類自動核准模式)只決定
+**提高權限的核准不等於 SKILL 的確認。** Codex 或 Cursor 的權限核准(包括「代我核准」、自動執行這類自動核准模式)只決定
 這條指令能不能在 sandbox 外跑;SKILL 規定的「SVN 寫入前先問使用者、結束這一輪等回答」照樣要做,
 而且要**先**問完、拿到明確的選項回答,**之後**才送出那條需要提高權限的指令。
 
@@ -123,8 +131,8 @@ Codex 預設的 sandbox 只允許寫入**專案資料夾與暫存目錄**,而且
 ## 呼叫 SKILL 的方式
 
 文件與訊息裡寫的 `/tp-setup`、`/tp-push-to-svn`,在 Codex 是 `$tp-setup`、`$tp-push-to-svn`(或用
-`/skills` 挑選)。SessionStart hook 在 Codex 上給的提示已經會寫成 `$tp-setup`。
+`/skills` 挑選)。SessionStart hook 在 Codex 上給的提示已經會寫成 `$tp-setup`。Cursor 與 Claude Code 一樣用 `/tp-setup`。
 
 ## `CLAUDE.md` 與 `AGENTS.md`
 
-Codex 讀的是 `AGENTS.md`,不讀 `CLAUDE.md`。`tp-setup` 寫專案規範時的處理方式見該 SKILL。
+Codex 與 Cursor 讀的是 `AGENTS.md`(Cursor 是否讀 `CLAUDE.md` 取決於它的第三方設定匯入選項,不要依賴)。`tp-setup` 寫專案規範時的處理方式見該 SKILL。
