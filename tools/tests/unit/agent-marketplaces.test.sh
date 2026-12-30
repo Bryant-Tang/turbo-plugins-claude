@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# agent-marketplaces.test.sh (shUnit2) — checks the REPOSITORY, not a script.
+#
+# Every plugin offered to Codex [.agents/plugins/marketplace.json] must stay wired up the same way
+# turbo-plugin-git-svn is. Each piece fails silently when it goes missing:
+#
+#   * no `extra-files` entry in release-please-config.json for .codex-plugin / .cursor-plugin
+#     -> that agent keeps reporting the old version and never offers the update.
+#   * not in .cursor-plugin/marketplace.json -> Grok Build does not list it [that file narrows
+#     Grok Build's list; without it, Grok Build falls back to the Claude Code one and lists all].
+#   * a SKILL.md that uses `${CLAUDE_PLUGIN_ROOT}` or AskUserQuestion without pointing to
+#     assets/agent-compat.md -> on Codex the variable expands to an empty string.
+#
+# The manifests themselves are NOT opened here: they are release-please output and inert to
+# tools/affected-plugins.sh [see test_no_test_reads_an_inert_file]. Their existence is checked by
+# tools/verify-core-identical.sh instead.
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+TOOLS_DIR="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+REPO_ROOT="$(cd -- "$TOOLS_DIR/.." && pwd)"
+SHUNIT2="$TOOLS_DIR/tests/lib/shunit2"
+
+CODEX_MP="$REPO_ROOT/.agents/plugins/marketplace.json"
+CURSOR_MP="$REPO_ROOT/.cursor-plugin/marketplace.json"
+RP_CONFIG="$REPO_ROOT/release-please-config.json"
+
+# Plugin directory names listed in the Codex marketplace ("path": "./plugins/<dir>").
+codex_plugins() {
+    grep -oE '"path"[[:space:]]*:[[:space:]]*"\./plugins/[^"]+"' "$CODEX_MP" \
+        | sed -E 's#.*"\./plugins/([^"]+)"#\1#'
+}
+
+# The release-please package block for one plugin: from its key line up to the closing `},`.
+rp_block() {
+    awk -v key="\"plugins/$1\": {" '
+        index($0, key) { inside = 1 }
+        inside { print }
+        inside && /^    }/ { exit }
+    ' "$RP_CONFIG"
+}
+
+test_codex_marketplace_is_not_empty() {
+    # A check that iterates over nothing passes exactly like one that found no problem.
+    local n
+    n="$(codex_plugins | grep -c .)"
+    assertTrue "Codex marketplace lists at least one plugin (got $n)" "[ '$n' -ge 1 ]"
+}
+
+test_release_please_bumps_every_agent_manifest() {
+    local p block missing=''
+    for p in $(codex_plugins); do
+        block="$(rp_block "$p")"
+        printf '%s' "$block" | grep -q '"path": "[.]codex-plugin/plugin[.]json"' || missing+=" $p(codex)"
+        printf '%s' "$block" | grep -q '"path": "[.]cursor-plugin/plugin[.]json"' || missing+=" $p(cursor)"
+    done
+    assertEquals "release-please extra-files missing for:$missing" '' "$missing"
+}
+
+test_cursor_marketplace_lists_every_codex_plugin() {
+    local p missing=''
+    for p in $(codex_plugins); do
+        grep -q "\"\./plugins/$p\"" "$CURSOR_MP" || missing+=" $p"
+    done
+    assertEquals "not in .cursor-plugin/marketplace.json:$missing" '' "$missing"
+}
+
+test_every_skill_needing_it_points_to_agent_compat() {
+    local p f missing='' noasset=''
+    for p in $(codex_plugins); do
+        for f in "$REPO_ROOT/plugins/$p"/skills/*/SKILL.md; do
+            [ -f "$f" ] || continue
+            grep -qE 'CLAUDE_PLUGIN_ROOT|AskUserQuestion' "$f" || continue
+            if ! grep -q 'assets/agent-compat.md' "$f"; then
+                missing+=" ${f#"$REPO_ROOT"/}"
+                continue
+            fi
+            [ -f "$REPO_ROOT/plugins/$p/assets/agent-compat.md" ] || noasset+=" $p"
+        done
+    done
+    assertEquals "SKILL.md without the agent-compat pointer:$missing" '' "$missing"
+    assertEquals "pointer present but assets/agent-compat.md missing in:$noasset" '' "$noasset"
+}
+
+# shellcheck disable=SC1090
+. "$SHUNIT2"

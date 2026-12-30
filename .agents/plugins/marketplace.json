@@ -15,6 +15,54 @@
         "authentication": "ON_INSTALL"
       },
       "category": "Coding"
+    },
+    {
+      "name": "turbo-plugin-dotnet-framework",
+      "source": {
+        "source": "local",
+        "path": "./plugins/turbo-plugin-dotnet-framework"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Coding"
+    },
+    {
+      "name": "turbo-plugin-code-comment",
+      "source": {
+        "source": "local",
+        "path": "./plugins/turbo-plugin-code-comment"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Coding"
+    },
+    {
+      "name": "turbo-plugin-knowledge-placement",
+      "source": {
+        "source": "local",
+        "path": "./plugins/turbo-plugin-knowledge-placement"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Coding"
+    },
+    {
+      "name": "turbo-plugin-feedback",
+      "source": {
+        "source": "local",
+        "path": "./plugins/turbo-plugin-feedback"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Coding"
     }
   ]
 }

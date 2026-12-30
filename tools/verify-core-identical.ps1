@@ -60,6 +60,8 @@ $sharedSpecs = @(
 # Keep in sync with the sh sibling's extra_copy_specs.
 $extraCopySpecs = @(
     @{ Copy = 'tools/tests/lib/shunit2'; Canonical = 'plugins/turbo-plugin-git-svn/tests/lib/shunit2' }
+    @{ Copy = 'plugins/turbo-plugin-feedback/assets/agent-compat.md'; Canonical = 'plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md' }
+    @{ Copy = 'plugins/turbo-plugin-knowledge-placement/assets/agent-compat.md'; Canonical = 'plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md' }
 )
 
 foreach ($spec in $sharedSpecs) {
@@ -137,6 +139,27 @@ if (-not (Test-Path -LiteralPath $mp -PathType Leaf)) {
             if (-not $hasPs -and -not $hasSh) {
                 $failures.Add("marketplace source '$src' missing tests/ orchestrator entry (Invoke-ScriptTests.ps1 / invoke-script-tests.sh)")
             }
+        }
+    }
+}
+
+# --- 3. Codex / Grok Build installability ------------------------------------
+# Keep in sync with the sh sibling's check_agent_mp.
+foreach ($pair in @(
+    @{ Mp = '.agents/plugins/marketplace.json'; Manifest = '.codex-plugin/plugin.json' },
+    @{ Mp = '.cursor-plugin/marketplace.json'; Manifest = '.cursor-plugin/plugin.json' }
+)) {
+    if (-not (Test-Path -LiteralPath $pair.Mp -PathType Leaf)) { continue }
+    $text = [System.IO.File]::ReadAllText((Join-Path $repoRoot $pair.Mp), [System.Text.Encoding]::UTF8)
+    foreach ($m in [regex]::Matches($text, '"(\./plugins/[^"]+)"')) {
+        $src = $m.Groups[1].Value
+        $dir = $src -replace '^\./', ''
+        if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
+            $failures.Add("$($pair.Mp) source dir missing: $src")
+            continue
+        }
+        if (-not (Test-Path -LiteralPath ([System.IO.Path]::Combine($dir, $pair.Manifest)) -PathType Leaf)) {
+            $failures.Add("$($pair.Mp) lists '$src' but it has no $($pair.Manifest)")
         }
     }
 }

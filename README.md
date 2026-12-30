@@ -86,24 +86,32 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
 3. 若裝了 `turbo-plugin-git-svn`，在專案目錄啟動 Claude session 後執行 `/tp-setup` 完成 bootstrap。
 4. 若裝了 `turbo-plugin-knowledge-placement`，在每個專案執行一次 `/tp-knowledge-placement-setup`，把判準寫進該專案的 `CLAUDE.md`。
 
-### 用 Codex 安裝 `turbo-plugin-git-svn`
+### 用 Codex 安裝
 
-目前只有 `turbo-plugin-git-svn` 支援 Codex（CLI 與桌面 App；Codex 的 VS Code 擴充套件不支援 plugin）。
+`turbo-plugin-three-environment-db` 以外的 plugin 都支援 Codex（CLI 與桌面 App；Codex 的 VS Code 擴充套件不支援 plugin）。
 
 ```
 codex plugin marketplace add Bryant-Tang/turbo-plugins-claude
 codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
+codex plugin add turbo-plugin-dotnet-framework@turbo-plugins-claude
+codex plugin add turbo-plugin-code-comment@turbo-plugins-claude
+codex plugin add turbo-plugin-knowledge-placement@turbo-plugins-claude
+codex plugin add turbo-plugin-feedback@turbo-plugins-claude
 ```
 
-裝好之後開一個新的 Codex session。啟動時若提示有 hook 需要審核，在 CLI 打 `/hooks`（桌面 App 是
-Settings > Hooks）信任 `turbo-plugin-git-svn` 的兩個 hook，**再開一個新的 session**，然後在專案目錄執行 `$tp-setup`。
-plugin 更新之後若又提示審核，照同樣步驟重新信任。與 Claude Code 的差異見
-[plugins/turbo-plugin-git-svn/README.md](plugins/turbo-plugin-git-svn/README.md) 的「在 Codex 上使用」。
+只裝需要的那幾行即可。**`turbo-plugin-feedback` 要自己裝**：Codex 沒有 plugin 相依機制，不會像 Claude Code 那樣自動帶上。
 
-### 用 Cursor 安裝 `turbo-plugin-git-svn`（個人本機安裝）
+裝好之後開一個新的 Codex session，呼叫 skill 用 `$`（例如 `$tp-setup`），或用 `/skills` 挑選。
+`turbo-plugin-git-svn` 有兩個 hook：啟動時若提示需要審核，在 CLI 打 `/hooks`（桌面 App 是 Settings > Hooks）信任它們，
+**再開一個新的 session**，然後在專案目錄執行 `$tp-setup`；plugin 更新之後若又提示審核，照同樣步驟重新信任。
+其他 plugin 沒有 hook。與 Claude Code 的差異見各 plugin README 的「在 Codex 與 Grok Build 上使用」
+（git-svn 是「在 Codex 上使用」）。
 
-不需要 Cursor 的團隊方案：把 plugin 資料夾放進 `~/.cursor/plugins/local/`，再執行 **Developer: Reload Window**
-或重開 Cursor。Windows（PowerShell）：
+### 用 Grok Build（Cursor）安裝（個人本機安裝）
+
+支援的 plugin 同 Codex。不需要團隊方案：把要用的 plugin 資料夾放進 `~/.cursor/plugins/local/`，再執行
+**Developer: Reload Window** 或重開 Grok Build。下面以 `turbo-plugin-git-svn` 為例，其他 plugin 把資料夾名稱換掉即可；
+**`turbo-plugin-feedback` 同樣要自己複製**（Grok Build 沒有 plugin 相依機制）。Windows（PowerShell）：
 
 ```
 git clone https://github.com/Bryant-Tang/turbo-plugins-claude "$env:USERPROFILE\turbo-plugins-claude"
@@ -119,8 +127,8 @@ mkdir -p ~/.cursor/plugins/local
 cp -R ~/turbo-plugins-claude/plugins/turbo-plugin-git-svn ~/.cursor/plugins/local/
 ```
 
-更新時在 clone 下來的資料夾 `git pull`，刪掉 `~/.cursor/plugins/local/turbo-plugin-git-svn` 再複製一次。
-與 Claude Code 的差異見 [plugins/turbo-plugin-git-svn/README.md](plugins/turbo-plugin-git-svn/README.md) 的「在 Cursor 上使用」。
+更新時在 clone 下來的資料夾 `git pull`，刪掉 `~/.cursor/plugins/local/<plugin 資料夾>` 再複製一次。
+與 Claude Code 的差異見各 plugin README 的「在 Codex 與 Grok Build 上使用」（git-svn 是「在 Cursor 上使用」）。
 
 ## 更新
 
