@@ -187,6 +187,7 @@ try {
         Push-Location $remote.Path
         try {
             $statusLines = & svn status
+            $changed = New-Object System.Collections.Generic.List[object]
             foreach ($line in $statusLines) {
                 if ([string]::IsNullOrWhiteSpace($line)) { continue }
                 if ($line.Length -lt 9) { continue }
@@ -200,12 +201,21 @@ try {
                     default { $null }
                 }
                 if (-not $diffStatus) { continue }
+                $changed.Add([PSCustomObject]@{ Status = $diffStatus; Path = $filepath })
+            }
 
-                $ea2 = $ErrorActionPreference
-                $ErrorActionPreference = 'SilentlyContinue'
-                & git -C $remote.Path check-ignore -q $filepath 2>$null | Out-Null
-                $isIgnored = ($LASTEXITCODE -eq 0)
-                $ErrorActionPreference = $ea2
+            # Which of them git ignores, asked once for the whole list rather than once per path
+            # (issue #228): a git process per file is minutes of silence on a push of a few thousand
+            # files. Progress goes to stderr -- stdout is the report the SKILL parses.
+            [Console]::Error.WriteLine("Checking which of $($changed.Count) changed path(s) git ignores...")
+            $ignoredSet = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+            $changedPaths = @($changed | ForEach-Object { $_.Path })
+            foreach ($ig in @(Get-GitIgnoredPath -RepoPath $remote.Path -Path $changedPaths)) { $null = $ignoredSet.Add($ig) }
+
+            foreach ($ch in $changed) {
+                $diffStatus = $ch.Status
+                $filepath = $ch.Path
+                $isIgnored = $ignoredSet.Contains($filepath)
 
                 $kind = if ($isIgnored) { 'ignored' } else { 'tracked' }
                 $fileLines += "$diffStatus|$kind|$filepath"
@@ -227,6 +237,8 @@ try {
     } finally {
         [Console]::OutputEncoding = $prevEnc
     }
+
+    [Console]::Error.WriteLine("Listed $(@($fileLines).Count) file(s) for this push.")
 
     # Emit the locked body (for the SKILL to display) + the file list. The body shown here is the
     # SAME string written to the pin file, so what the user confirms is what gets committed.

@@ -577,6 +577,119 @@ function Test-SvnHasBinaryMime {
     return $true
 }
 
+# Test-SvnHasBinaryMime for a whole changeset at once (issue #228). Full rationale on
+# list_svn_binary_mime_paths in common.sh: one `svn propget` per file was most of an hour on a push
+# of a few thousand files.
+#
+# propget takes many targets per call (NOT --targets), so the paths go in batches sized well under
+# the Windows command-line limit. It answers with ABSOLUTE paths whose prefix may differ from ours
+# (drive-letter case, 8.3 short names), so the prefix is never compared: an answer is matched by
+# the requested path it ENDS with at a '/' boundary. Several fits -> those are asked one by one;
+# no fit, or a batch that never reached </properties> -> the batch is asked one file at a time.
+# Slow in those cases, never silently wrong.
+#
+# The --xml output is UTF-8 whatever the console codepage, so it is decoded as UTF-8 here even when
+# the caller runs inside an ANSI OutputEncoding region (Submit-SvnCommit.ps1 does).
+#
+# Returns the paths (as given) that carry a mime type svn considers binary, in no particular order.
+function Get-SvnBinaryMimePath {
+    param(
+        [Parameter(Mandatory = $true)][string]$Bridge,
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][AllowEmptyString()][string[]]$Path
+    )
+    $out = New-Object System.Collections.Generic.List[string]
+    $batch = New-Object System.Collections.Generic.List[string]
+    $batchLen = 0
+    $all = @($Path | Where-Object { -not [string]::IsNullOrEmpty($_) })
+    for ($i = 0; $i -lt $all.Count; $i++) {
+        $batch.Add($all[$i])
+        $batchLen += $all[$i].Length + 3
+        if ($batch.Count -ge 200 -or $batchLen -ge 12000 -or $i -eq ($all.Count - 1)) {
+            foreach ($hit in @(Get-SvnBinaryMimeBatch -Bridge $Bridge -Path $batch.ToArray())) {
+                $out.Add($hit)
+            }
+            $batch.Clear()
+            $batchLen = 0
+        }
+    }
+    return $out.ToArray()
+}
+
+# The per-file answer for a list of paths: the slow, certain fallback of Get-SvnBinaryMimeBatch.
+function Get-SvnBinaryMimePathOneByOne {
+    param(
+        [Parameter(Mandatory = $true)][string]$Bridge,
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][AllowEmptyString()][string[]]$Path
+    )
+    $r = New-Object System.Collections.Generic.List[string]
+    foreach ($q in $Path) {
+        if ([string]::IsNullOrEmpty($q)) { continue }
+        if (Test-SvnHasBinaryMime -Bridge $Bridge -Path $q) { $r.Add($q) }
+    }
+    return $r.ToArray()
+}
+
+# One batch of Get-SvnBinaryMimePath.
+function Get-SvnBinaryMimeBatch {
+    param(
+        [Parameter(Mandatory = $true)][string]$Bridge,
+        [Parameter(Mandatory = $true)][string[]]$Path
+    )
+    $want = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::Ordinal)
+    $targets = New-Object System.Collections.Generic.List[string]
+    foreach ($p in $Path) {
+        $targets.Add((ConvertTo-SvnTarget -Path $p))
+        $want[($p -replace '\\', '/')] = $p
+    }
+    $targetArgs = $targets.ToArray()
+
+    $raw = ''
+    Push-Location -LiteralPath $Bridge
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $prevEnc = [Console]::OutputEncoding
+    try {
+        if ($prevEnc.CodePage -ne 65001) { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 }
+        # An absent property -- the usual answer -- exits non-zero with a warning on stderr, so the
+        # exit code says nothing here; whether the XML is complete is what decides.
+        try { $raw = (& svn propget svn:mime-type --xml @targetArgs 2>$null | Out-String) } catch { $raw = '' }
+    } finally {
+        if ($prevEnc.CodePage -ne 65001) { [Console]::OutputEncoding = $prevEnc }
+        $ErrorActionPreference = $prev
+        Pop-Location
+    }
+
+    $doc = $null
+    if ("$raw".Contains('</properties>')) {
+        try { $doc = [xml]$raw } catch { $doc = $null }
+    }
+    if ($null -eq $doc) { return (Get-SvnBinaryMimePathOneByOne -Bridge $Bridge -Path $Path) }
+
+    $out = New-Object System.Collections.Generic.List[string]
+    foreach ($t in @($doc.SelectNodes('/properties/target'))) {
+        $abs = ([string]$t.GetAttribute('path')) -replace '\\', '/'
+        $node = $t.SelectSingleNode("property[@name='svn:mime-type']")
+        if ($null -eq $node) { continue }
+        $val = ([string]$node.InnerText).Trim()
+        $hits = New-Object System.Collections.Generic.List[string]
+        $idx = $abs.IndexOf('/')
+        while ($idx -ge 0) {
+            $suffix = $abs.Substring($idx + 1)
+            if ($want.ContainsKey($suffix)) { $hits.Add($want[$suffix]) }
+            $idx = $abs.IndexOf('/', $idx + 1)
+        }
+        # Not a shape we understand -- answer this batch the slow, certain way instead.
+        if ($hits.Count -eq 0) { return (Get-SvnBinaryMimePathOneByOne -Bridge $Bridge -Path $Path) }
+        if ($hits.Count -gt 1) {
+            foreach ($h in @(Get-SvnBinaryMimePathOneByOne -Bridge $Bridge -Path $hits.ToArray())) { $out.Add($h) }
+            continue
+        }
+        if ([string]::IsNullOrEmpty($val) -or $val.StartsWith('text/')) { continue }
+        $out.Add($hits[0])
+    }
+    return $out.ToArray()
+}
+
 # The files in a changeset that will stop svn:eol-style from being set.
 #
 # Takes `<svn status letter><TAB><path>` entries and returns objects with Why (`new` or `existing`)
@@ -602,6 +715,10 @@ function Get-SvnEolBlocker {
         if ($c) { $null = $candidates.Add(($c -replace '\\', '/')) }
     }
 
+    # Read the changeset first, so the versioned files can be put to svn in one go rather than one
+    # propget each (issue #228) -- the answers are then looked up in the same order as before.
+    $scoped = New-Object System.Collections.Generic.List[object]
+    $versioned = New-Object System.Collections.Generic.List[string]
     foreach ($e in $Entry) {
         if ([string]::IsNullOrEmpty($e)) { continue }
         $tab = $e.IndexOf("`t")
@@ -612,9 +729,24 @@ function Get-SvnEolBlocker {
         # Deletions have no working file left to translate, so they are never in scope.
         if ($status -eq 'D' -or $status -eq '!') { continue }
         if (-not $candidates.Contains(($path -replace '\\', '/'))) { continue }
+        $scoped.Add([PSCustomObject]@{ Status = $status; Path = $path })
+        if ($status -eq 'M' -or $status -eq 'A') { $versioned.Add($path) }
+    }
+
+    $binary = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+    if ($versioned.Count -gt 0) {
+        [Console]::Error.WriteLine("Checking $($versioned.Count) file(s) for an SVN binary mark...")
+        foreach ($b in @(Get-SvnBinaryMimePath -Bridge $Bridge -Path $versioned.ToArray())) {
+            $null = $binary.Add($b)
+        }
+    }
+
+    foreach ($sc in $scoped) {
+        $status = $sc.Status
+        $path = $sc.Path
         if ($status -eq 'M' -or $status -eq 'A') {
             # Already versioned: ask svn what it stored, because the content no longer decides.
-            if (Test-SvnHasBinaryMime -Bridge $Bridge -Path $path) {
+            if ($binary.Contains($path)) {
                 $out.Add([PSCustomObject]@{ Why = 'existing'; Path = $path })
             }
         } else {
@@ -1170,20 +1302,101 @@ function Get-UnversionedDirectoryFiles {
         Where-Object { $_.FullName -notmatch '[\\/]\.(git|svn)[\\/]' } |
         Sort-Object -Property FullName)
 
-    $lines = @()
+    $rels = New-Object System.Collections.Generic.List[string]
     foreach ($child in $children) {
-        $childRel = Get-RelativePathSafe -From $RemotePath -To $child.FullName
-
-        $eaChild = $ErrorActionPreference
-        $ErrorActionPreference = 'SilentlyContinue'
-        & git -C $RemotePath check-ignore -q $childRel 2>$null | Out-Null
-        $childIgnored = ($LASTEXITCODE -eq 0)
-        $ErrorActionPreference = $eaChild
-
-        $childKind = if ($childIgnored) { 'ignored' } else { 'tracked' }
-        $lines += "A|$childKind|$childRel"
+        $rels.Add((Get-RelativePathSafe -From $RemotePath -To $child.FullName))
     }
-    return $lines
+    if ($rels.Count -eq 0) { return @() }
+
+    # One check-ignore for the whole directory, not one per file (issue #228).
+    $ignored = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+    foreach ($ig in @(Get-GitIgnoredPath -RepoPath $RemotePath -Path $rels.ToArray())) { $null = $ignored.Add($ig) }
+
+    $lines = New-Object System.Collections.Generic.List[string]
+    foreach ($childRel in $rels) {
+        $childKind = if ($ignored.Contains($childRel)) { 'ignored' } else { 'tracked' }
+        $lines.Add("A|$childKind|$childRel")
+    }
+    return $lines.ToArray()
+}
+
+# `git check-ignore -q` for many paths at once (issue #228). Full rationale on
+# list_git_ignored_paths in common.sh: a git process per path was minutes of silence on a push of a
+# few thousand files.
+#
+# The paths go in on stdin as UTF-8, NUL-separated (`--stdin -z`), so no path needs quoting and the
+# console codepage never touches them -- PowerShell's own pipe into a native command would encode
+# them with $OutputEncoding. stdout is read concurrently with the write: git answers while it reads,
+# and a full pipe on both sides would hang.
+#
+# Exit 1 means "none is ignored", an ordinary answer. Anything else but 0 means git could not
+# answer, and every path is then asked again on its own -- the per-path form treats an unanswerable
+# path as "not ignored", and one such path must not decide the answer for all the others.
+#
+# Returns the ignored paths, exactly as they were given.
+function Get-GitIgnoredPath {
+    param(
+        [Parameter(Mandatory = $true)][string]$RepoPath,
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][AllowEmptyString()][string[]]$Path
+    )
+    $all = @($Path | Where-Object { -not [string]::IsNullOrEmpty($_) })
+    if ($all.Count -eq 0) { return @() }
+
+    $code = -1
+    $answer = ''
+    try {
+        $gitExe = (Get-Command git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $gitExe
+        $psi.Arguments = 'check-ignore --stdin -z'
+        $psi.WorkingDirectory = $RepoPath
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardInput = $true
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        try {
+            $outBuf = New-Object System.IO.MemoryStream
+            $outTask = $proc.StandardOutput.BaseStream.CopyToAsync($outBuf)
+            $errTask = $proc.StandardError.ReadToEndAsync()
+            $utf8 = New-Object System.Text.UTF8Encoding($false)
+            # The first entry is a throwaway. Under Windows PowerShell 5.1 the stdin writer is built
+            # on [Console]::InputEncoding, which Core sets to a UTF-8 encoding WITH a BOM, and .NET
+            # Framework writes that BOM into the pipe before our bytes -- so whatever path came first
+            # reached git as "<BOM>path", matched nothing and read as "not ignored". Only the
+            # sentinel can be hurt that way, and the answers are filtered to the paths we asked about.
+            $bytes = $utf8.GetBytes(('.tp-check-ignore-sentinel' + "`0" + ($all -join "`0") + "`0"))
+            $proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+            $proc.StandardInput.Close()
+            $outTask.Wait()
+            $null = $errTask.Result
+            $proc.WaitForExit()
+            $code = $proc.ExitCode
+            $answer = $utf8.GetString($outBuf.ToArray())
+        } finally {
+            $proc.Dispose()
+        }
+    } catch {
+        $code = -1
+    }
+
+    if ($code -eq 0 -or $code -eq 1) {
+        $asked = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+        foreach ($a in $all) { $null = $asked.Add($a) }
+        return @($answer.Split([char]0) | Where-Object { -not [string]::IsNullOrEmpty($_) -and $asked.Contains($_) })
+    }
+
+    $ignored = New-Object System.Collections.Generic.List[string]
+    foreach ($p in $all) {
+        $ea = $ErrorActionPreference
+        $ErrorActionPreference = 'SilentlyContinue'
+        & git -C $RepoPath check-ignore -q $p 2>$null | Out-Null
+        $hit = ($LASTEXITCODE -eq 0)
+        $ErrorActionPreference = $ea
+        if ($hit) { $ignored.Add($p) }
+    }
+    return $ignored.ToArray()
 }
 
 # Read the SOURCE BRANCH off a merge commit's own subject. Returns the name, or '' when the
