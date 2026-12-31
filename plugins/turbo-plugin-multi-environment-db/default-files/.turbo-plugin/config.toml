@@ -1,0 +1,96 @@
+# turbo-plugin 集中設定
+# 進 git，跨同事 / 跨 worktree 共享。
+# 不要把 credentials 寫進這裡 — 那是 dbhub.local.toml 的工作。
+#
+# [tools](machine-specific 工具路徑,如 msbuild_path / iis_express_path)請寫到
+# .turbo-plugin/config.local.toml(gitignored 的 sibling 檔案),不要寫在這裡。
+#
+# 下面的 "# >>> turbo-plugin:<concern> >>>" / "# <<< ... <<<" 是各 plugin 的標記區塊;
+# 每個 plugin 只會更新自己的區塊,彼此不覆蓋。標記是 TOML 註解(# 開頭),
+# config reader 會略過,不影響解析。找不到自己的區塊時,寫入方會在檔尾補一組
+# ——所以這份殼只帶 db 那一組,其它 plugin 的 setup 跑起來會自己補上自己的。
+#
+# 標記之間的內容由 plugin 產生,重跑 setup 時會被整段取代。不要往裡面加自己的設定
+# ——加的當下不會有任何錯誤或警告,直到某次 setup 把它無聲刪掉。自己的設定寫在標記外面。
+#
+# 例外是區塊裡本來就屬於你的那幾個 key(下面 [db] 的 sql_root 與 environments 就是):
+# setup 在取代之前會先把它們讀出來原樣寫回,所以那些 key 可以放心在區塊內修改。
+
+# >>> turbo-plugin:db >>>
+[db]
+# SQL 落點的根目錄。留空 / 整行不存在 = 用預設的 .turbo-plugin/sql
+#
+# 專案本來就有自己的 SQL 慣例(db/scripts、sql、database/migrations …)時設這個,
+# 就不必為了 turbo-plugin 多開一個資料夾。底下的 <env>/<slug>/ 那層不變。
+#
+# 寫法:相對路徑,基準是這個檔案所在的 .turbo-plugin/ 的上一層(工作區根),
+# 不是 agent 當下的目錄。不接受絕對路徑——那會讓這個進版控的檔案帶上機器路徑。
+#
+# sql_root = "db/scripts"
+
+# 資料庫環境清單。這些字串**就是** <sql_root> 底下那一層的資料夾名,原樣使用,
+# 不會再幫你加後綴。
+#
+# 留空 / 整行不存在時,落點由 <sql_root> 底下**實際有什麼**決定:
+#   - 那裡已經有 local-db/ 之類的舊名目錄 → 沿用 ["local-db", "test-db", "main-db"]
+#     (換名字不會搬動那棵樹,只會讓新檔案落到旁邊、舊的整棵變孤兒)
+#   - 一個環境目錄都沒有 → 用 ["dev-db", "test-db", "main-db"]
+# tp-setup 寫入這個 key 時用的是同一個判準,所以跑不跑 setup 都會得到一樣的落點。
+#
+# **(這一行字串陣列的寫法)順序有意義:從開發端排到正式端。** 這個寫法沒有另一個 key 標記誰是誰,位置就是標記:
+#   - **第一個** = 你自己連得到、可以用 tp-dbhub 唯讀查的那個開發環境。
+#   - **最後一個** = production。那是最危險的一個,skill 對它有額外的守門
+#     (基線必須來自該環境、要驗基線 commit)。
+#   - 中間的每一個都是過版路上的環境,連不到,要請人在該環境跑唯讀查詢確認。
+# 排反了不會有任何錯誤訊息,只會讓那些守門保護錯對象——填的時候看一眼順序。
+#
+# 數量不限於三個。兩層(開發 + 正式)或四層(多一個 staging)都可以,
+# skill 的規則對每一個環境各跑一次,不假設數量。
+#
+# dev 取代了 local:在多數團隊裡這個環境指的是內網的開發資料庫,而不是開發者本機,
+# 跟「本機」那個真的存在的概念撞名,每次講到都要重新確認一次。
+#
+# 既有專案不會被動到 —— 判準是「磁碟上有沒有既有的樹」,不是「這是不是新版」。
+# 已經有一棵 local-db/ 的專案,不管跑不跑 setup 都繼續用它。
+#
+# 要改名的話有腳本代勞,它會一併改掉目錄名與 .sql 檔頭裡的環境名:
+#   scripts/rename-db-environment.sh local-db dev-db        (Linux / macOS / Git Bash)
+#   scripts/Rename-DbEnvironment.ps1 local-db dev-db        (Windows)
+# 預設只印出會改什麼、不動檔案;確認無誤再加 --apply / -Apply。
+#
+# environments = ["dev-db", "test-db", "main-db"]
+#
+# ---- 新格式:每個環境一張表(取代上面那一行,兩種不要並存) ----
+#
+# 想讓 agent 查某個環境以外的資料庫、直接寫入開發庫,或明確指定哪個是 production 時,
+# 改成每個環境一張 [[db.environments]] 表。順序仍然是過版路線(開發端在前)。
+#
+#   name       資料夾名(必填),規則同上
+#   access     "none"(預設):連不到,請使用者代跑查詢
+#              "read":可以用 tp-dbhub 查;改資料一律產出 .sql 由你執行
+#              "write":可以用 tp-dbhub 直接執行寫入
+#   sources    這個環境在 dbhub.local.toml 的 [[sources]] id;access 不是 "none" 時必填
+#   production true = production(最嚴的守門,而且不能是 "write");預設 false
+#   confirm    write 環境執行前要不要先問;預設 true(每次先列出 SQL 等你確認)
+#
+# 新格式裡一定要有一個環境標 production = true(真的沒有 production,就全部標 false),
+# 否則 tp-db-management 會停下來問。
+#
+# 寫入要兩把鑰匙:這裡 access = "write",而且 dbhub.local.toml 裡該 source 的 execute_sql 是
+# readonly = false。不是 write 環境的 source,execute_sql 必須 readonly = true,否則 tp-dbhub 不啟動。
+#
+# [[db.environments]]
+# name = "dev-db"
+# access = "write"
+# sources = ["AppDb_dev"]
+# confirm = true
+#
+# [[db.environments]]
+# name = "test-db"
+#
+# [[db.environments]]
+# name = "main-db"
+# access = "read"
+# sources = ["AppDb_main"]
+# production = true
+# <<< turbo-plugin:db <<<

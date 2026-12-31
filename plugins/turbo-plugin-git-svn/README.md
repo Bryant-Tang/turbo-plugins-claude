@@ -372,7 +372,7 @@ diffstat、bridge 的差異清單，以及 SKILL 裡那幾條「Source:」指令
 
 ## 與其它 turbo-plugin 的關係
 
-與 `turbo-plugin-dotnet-framework`、`turbo-plugin-three-environment-db`、`turbo-plugin-code-comment` 三者正交、各自獨立安裝。只需要哪塊就裝哪塊（`tp-setup` 目前隨本 plugin 一起發佈）。
+與 `turbo-plugin-dotnet-framework`、`turbo-plugin-multi-environment-db`、`turbo-plugin-code-comment` 三者正交、各自獨立安裝。只需要哪塊就裝哪塊（`tp-setup` 目前隨本 plugin 一起發佈）。
 
 **相依 `turbo-plugin-feedback`**（安裝時自動一起裝上，不必自己裝）：它只有一個 skill `/tp-report-issue`，
 用途是把你遇到的 turbo-plugin bug 或沉默失敗整理成 issue 送出，含**送進 public repo 前的消毒規則**。

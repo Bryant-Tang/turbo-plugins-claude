@@ -54,7 +54,7 @@ Describe 'turbo-plugin-knowledge-placement assets' {
     }
 
     # The marker name is load-bearing in BOTH directions: this plugin must replace only its own
-    # block, and must never touch the `base` block that git-svn / three-environment-db maintain.
+    # block, and must never touch the `base` block that git-svn / multi-environment-db maintain.
     It 'does not claim another plugin''s marker name' {
         (Get-Content -LiteralPath $script:Snippet -Raw) | Should -Not -Match 'turbo-plugin:begin base'
     }

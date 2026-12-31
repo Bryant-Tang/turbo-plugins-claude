@@ -105,7 +105,7 @@ three-way merge、把衝突寫成 `.from-worktree` 就是 conflict file。與其
 **沒有任何 plugin 相依這一個,這是刻意的。** 用了 git↔SVN 橋接、或多專案工作區,不代表就得接受這套
 文件方法——那是兩件事,綁在一起只會逼人接受他沒要的東西。
 
-- `turbo-plugin-git-svn` / `turbo-plugin-three-environment-db` 的 `tp-setup` 只留**結構**:
+- `turbo-plugin-git-svn` / `turbo-plugin-multi-environment-db` 的 `tp-setup` 只留**結構**:
   `.gitignore` base 區塊,以及「不得提交僅限本機才有的東西」這條硬規則。**主張**在這裡。
   兩邊都裝時,`CLAUDE.md` 會有兩個各自獨立的標記區塊,各自的 setup 重跑時只取代自己那塊。
 - [`turbo-plugin-code-comment`](../turbo-plugin-code-comment/README.md) 講的是**註解**該怎麼寫,

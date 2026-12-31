@@ -15,9 +15,9 @@
       "source": "./plugins/turbo-plugin-dotnet-framework"
     },
     {
-      "name": "turbo-plugin-three-environment-db",
-      "description": "三環境 DB 開發輔助:tp-setup + tp-db-management skill + tp-dbhub MCP server（經 DBHub 容器連 SQL Server）。",
-      "source": "./plugins/turbo-plugin-three-environment-db"
+      "name": "turbo-plugin-multi-environment-db",
+      "description": "多環境 DB 開發輔助:tp-setup + tp-db-management skill + tp-dbhub MCP server（經 DBHub 容器連 SQL Server）。",
+      "source": "./plugins/turbo-plugin-multi-environment-db"
     },
     {
       "name": "turbo-plugin-code-comment",

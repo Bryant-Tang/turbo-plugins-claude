@@ -31,6 +31,11 @@
       "name": "turbo-plugin-feedback",
       "source": "./plugins/turbo-plugin-feedback",
       "description": "把 turbo-plugin 的 bug / 沉默失敗 / 功能缺口回報成 GitHub issue 的 skill（tp-report-issue），含 public repo 的消毒規則。純 skill；Grok Build 沒有 plugin 相依機制，要另外安裝。"
+    },
+    {
+      "name": "turbo-plugin-multi-environment-db",
+      "source": "./plugins/turbo-plugin-multi-environment-db",
+      "description": "多環境 DB 開發輔助（tp-setup / tp-db-management + tp-dbhub MCP server）：查詢 SQL Server、產出各環境的部署 SQL，每個環境可自訂能否查詢與寫入。"
     }
   ]
 }

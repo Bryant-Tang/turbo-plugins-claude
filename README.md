@@ -9,7 +9,7 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
 |---|---|---|
 | **`turbo-plugin-git-svn`** | git↔SVN bridge + 設定入口（setup / pull / push / checkout-svn-branch / svn-log / merge / request-merge / suggest-ignore / commit-msg） | 是（`/tp-setup`） |
 | **`turbo-plugin-dotnet-framework`** | .NET Framework Web 本機開發（build / run / stop / publish / cleanup-orphan-iis，IIS Express + MSBuild） | 否（設定用到才建，可自我修復） |
-| **`turbo-plugin-three-environment-db`** | 三環境 DB 輔助（`tp-db-management` skill + `tp-dbhub` MCP server） | 複製 `dbhub.example.toml` → `dbhub.local.toml` 填值 |
+| **`turbo-plugin-multi-environment-db`** | 多環境 DB 輔助（`tp-db-management` skill + `tp-dbhub` MCP server） | 複製 `dbhub.example.toml` → `dbhub.local.toml` 填值 |
 | **`turbo-plugin-code-comment`** | C# / JS / TS 註解撰寫慣例（`tp-csharp-comment` / `tp-js-comment`） | 否（純 skill） |
 | **`turbo-plugin-knowledge-placement`** | 「這件事該寫在哪」的判準 + 把 agent 記憶匯出成交接文件（`tp-knowledge-placement-setup` / `tp-export-handover`） | 是（`/tp-knowledge-placement-setup`，每個專案一次） |
 | `turbo-plugin-feedback` | 把 turbo-plugin 的問題回報成 issue（`tp-report-issue`，含 public repo 消毒規則）。**不必自己裝**——上面每一個都相依它 | 否（純 skill） |
@@ -18,7 +18,7 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
 
 - 只要 git↔SVN 橋接工作流 → 裝 **`turbo-plugin-git-svn`**。
 - 還要在本機跑 .NET Framework Web（IIS Express）→ 加裝 **`turbo-plugin-dotnet-framework`**。
-- 要用 DBHub 唯讀檢視三環境 DB + SQL 標準化 → 加裝 **`turbo-plugin-three-environment-db`**。
+- 要用 DBHub 唯讀檢視多環境 DB + SQL 標準化 → 加裝 **`turbo-plugin-multi-environment-db`**。
 - 只想要程式碼註解慣例（不碰 SVN / IIS / DB）→ 單裝 **`turbo-plugin-code-comment`** 即可，無需 setup。
 - **好幾個專案要讓 agent 一起處理** → 把它們**合併成一個 mono repo**（`repo/proj-1` + `repo/proj-2` + …），再照上面挑 plugin 即可。見下方「多個專案：請用 mono repo」。
 - 常搞不清楚「這條規範該寫進 `CLAUDE.md`、`docs/`、還是讓 agent 記著」，或者**換人接手時那些只有現在成立的事會整批消失** → 加裝 **`turbo-plugin-knowledge-placement`**。它**刻意不被任何 plugin 相依**：用了 SVN 橋接不代表就得接受這套文件方法。
@@ -76,7 +76,7 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
       "enabledPlugins": {
         "turbo-plugin-git-svn@turbo-plugins-claude": true,
         "turbo-plugin-dotnet-framework@turbo-plugins-claude": true,
-        "turbo-plugin-three-environment-db@turbo-plugins-claude": true,
+        "turbo-plugin-multi-environment-db@turbo-plugins-claude": true,
         "turbo-plugin-code-comment@turbo-plugins-claude": true,
         "turbo-plugin-knowledge-placement@turbo-plugins-claude": true
       }
@@ -88,7 +88,7 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
 
 ### 用 Codex 安裝
 
-`turbo-plugin-three-environment-db` 以外的 plugin 都支援 Codex（CLI 與桌面 App；Codex 的 VS Code 擴充套件不支援 plugin）。
+所有 plugin 都支援 Codex（CLI 與桌面 App；Codex 的 VS Code 擴充套件不支援 plugin），`turbo-plugin-multi-environment-db` 的 `tp-dbhub` MCP server 也包含在內。
 
 ```
 codex plugin marketplace add Bryant-Tang/turbo-plugins-claude
@@ -96,6 +96,7 @@ codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
 codex plugin add turbo-plugin-dotnet-framework@turbo-plugins-claude
 codex plugin add turbo-plugin-code-comment@turbo-plugins-claude
 codex plugin add turbo-plugin-knowledge-placement@turbo-plugins-claude
+codex plugin add turbo-plugin-multi-environment-db@turbo-plugins-claude
 codex plugin add turbo-plugin-feedback@turbo-plugins-claude
 ```
 

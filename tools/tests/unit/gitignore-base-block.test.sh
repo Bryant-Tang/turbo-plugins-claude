@@ -17,7 +17,7 @@
 # `git check-ignore`. The asset itself says "改動這幾行時務必兩邊都驗" -- this is that check,
 # mechanised.
 #
-# Both shared copies (git-svn, three-environment-db) are byte-identical by
+# Both shared copies (git-svn, multi-environment-db) are byte-identical by
 # tools/verify-core-identical.sh, so exercising the canonical one covers both.
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

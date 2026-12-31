@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "tp-dbhub": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "-e",
+        "const f=require('fs'),p=require('path'),o=require('os');const N='turbo-plugin-multi-environment-db';const c=p.join(process.env.CODEX_HOME||p.join(o.homedir(),'.codex'),'plugins','cache');const k=v=>v.split(/[.+-]/).map(x=>/^\\d+$/.test(x)?x.padStart(8,'0'):x).join('.');let s='',b='';for(const m of f.existsSync(c)?f.readdirSync(c):[]){const d=p.join(c,m,N);if(!f.existsSync(d))continue;for(const v of f.readdirSync(d)){const x=p.join(d,v,'scripts','start-dbhub.js');if(f.existsSync(x)&&k(v)>b){b=k(v);s=x}}}if(!s){console.error('tp-dbhub: cannot find '+N+' under '+c);process.exit(0)}process.argv=[process.argv[0],s,process.cwd()];require(s)"
+      ]
+    }
+  }
+}
