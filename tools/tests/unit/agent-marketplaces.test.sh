@@ -86,5 +86,22 @@ test_every_skill_needing_it_points_to_agent_compat() {
     assertEquals "pointer present but assets/agent-compat.md missing in:$noasset" '' "$noasset"
 }
 
+test_no_skill_uses_a_bare_assets_path() {
+    # A bare `assets/x` in SKILL.md is relative to the skill's own folder on Claude Code, but on
+    # Codex the agent resolves it against the install root [agent-compat.md tells it the root is two
+    # levels up], finds nothing and stops. Seen on real Codex 2026-12-31 with the knowledge-placement
+    # snippet. Write `${CLAUDE_PLUGIN_ROOT}/...` with the full path instead.
+    # The pointer to assets/agent-compat.md itself is fine: that file does live at the root.
+    local p f hits found=''
+    for p in $(codex_plugins); do
+        for f in "$REPO_ROOT/plugins/$p"/skills/*/SKILL.md; do
+            [ -f "$f" ] || continue
+            hits="$(grep -nE '`assets/' "$f" | grep -v '`assets/agent-compat[.]md`' | head -n 1)"
+            [ -n "$hits" ] && found+=" ${f#"$REPO_ROOT"/}:${hits%%:*}"
+        done
+    done
+    assertEquals "SKILL.md with a bare assets/ path:$found" '' "$found"
+}
+
 # shellcheck disable=SC1090
 . "$SHUNIT2"
