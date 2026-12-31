@@ -106,14 +106,21 @@ const CONFIG_REL = '.turbo-plugin/dbhub.local.toml';
 // of the same dbhub version nor one with an older driver pin is mistaken for this one: it is
 // installed fresh and the old directory is removed with the other versions.
 //
-// The temp fallback is PER USER and must be OWNED by us. On a shared Unix host /tmp is writable by
-// everyone, so a fixed name there could be created first by someone else, pre-filled with a marker
-// and an entry point of their choosing -- which this launcher would then run as us. The user name
-// in the path keeps users apart; the owner check (see checkDataRoot) is what actually closes it.
+// Without CLAUDE_PLUGIN_DATA (Codex, Grok Build, or running this by hand) the install goes to a
+// per-user cache directory under the HOME directory, never the temp directory: TEMP is whatever
+// the agent passes down, so a terminal and the agent could each see a different one, and an install
+// made from the terminal (see README, "在 Codex 與 Grok Build 上使用") would not be found. The home
+// directory is the same for both. The user name in the path keeps users apart should HOME be
+// shared; the owner check (see checkDataRoot) is what actually closes a pre-planted directory.
 const DATA_ENV = 'CLAUDE_PLUGIN_DATA';
 const DATA_FROM_ENV = Boolean(process.env[DATA_ENV]);
 const DATA_ROOT = path.resolve(process.env[DATA_ENV] ||
-    path.join(os.tmpdir(), `turbo-plugin-multi-environment-db-${currentUserName()}`));
+    path.join(fallbackCacheRoot(), `turbo-plugin-multi-environment-db-${currentUserName()}`));
+
+function fallbackCacheRoot() {
+    if (process.platform === 'win32') return path.join(os.homedir(), 'AppData', 'Local');
+    return process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache');
+}
 const DBHUB_BASE = path.join(DATA_ROOT, 'dbhub');
 const DBHUB_VERSION = DBHUB_SPEC.slice(DBHUB_SPEC.lastIndexOf('@') + 1);
 const INSTALL_DIR = path.join(DBHUB_BASE,
@@ -146,7 +153,7 @@ function currentUserName() {
     return name || 'user';
 }
 
-// The temp fallback only: create it private, and refuse one that someone else created. Windows has
+// The fallback directory only: create it private, and refuse one that someone else created. Windows has
 // no uid and a per-user temp directory to begin with, so there is nothing to check there. The data
 // directory Claude Code hands us is its own business and is not second-guessed.
 function checkDataRoot() {

@@ -131,8 +131,10 @@ production = true
 > - 兩個 session 同時啟動只會下載一次，另一個等它裝完；等到一半負責安裝的那個 session 被關掉，
 >   等待的這個會接手自己裝。
 > - 新版本裝好後，同一個資料夾裡**其他版本**的 dbhub 會被刪掉（每版約兩百多個套件，不清會越積越多）。
-> - 沒有 `CLAUDE_PLUGIN_DATA` 時（例如手動跑啟動器），改裝在系統暫存資料夾底下的
->   `turbo-plugin-multi-environment-db-<使用者名稱>/`。在 Linux / macOS 上這個資料夾必須是自己的、
+> - 沒有 `CLAUDE_PLUGIN_DATA` 時（Codex、Grok Build，或手動跑啟動器），改裝在使用者資料夾底下的快取位置
+>   `turbo-plugin-multi-environment-db-<使用者名稱>/`（Windows：`%LOCALAPPDATA%`；其他平台：`$XDG_CACHE_HOME`
+>   或 `~/.cache`）。不用系統暫存資料夾，是因為 agent 與終端機看到的暫存位置可能不同，從終端機預先裝好的
+>   那份 agent 會找不到。在 Linux / macOS 上這個資料夾必須是自己的、
 >   而且別的使用者不能寫入，否則啟動器拒絕使用（避免共用主機上別人先放好一份假的 dbhub 讓你執行）。
 > - 安裝記錄在 `${CLAUDE_PLUGIN_DATA}/dbhub/<版本>-mssql-<mssql 版本>.install.log`；安裝失敗時，啟動器會把最後幾行印到
 >   stderr（手動跑 `node <plugin>/scripts/start-dbhub.js <工作區> < /dev/null` 就看得到）。
@@ -278,8 +280,13 @@ repo 根 README 的「用 Codex 安裝」與「用 Grok Build（Cursor）安裝�
     （`$CODEX_HOME/plugins/cache/`，預設 `~/.codex`）找本 plugin 最新版本的 `scripts/start-dbhub.js` 來跑。
     桌面 App 一開啟時另外會在 `~/.codex` 啟動 server 一兩次，那幾次找不到資料庫設定，會安靜結束。
   - **Grok Build** 會展開 `${CLAUDE_PLUGIN_ROOT}`，`mcp/cursor.json` 直接指到啟動器，專案同樣取工作目錄。**待實測。**
-- **dbhub 安裝在系統暫存資料夾**：這兩個 agent 不提供 `CLAUDE_PLUGIN_DATA`，所以 dbhub 裝在
-  `turbo-plugin-multi-environment-db-<使用者名稱>/`（系統暫存資料夾底下），暫存資料夾被清掉時會重新下載一次。
+- **第一次使用前，先在終端機把 dbhub 裝好**：這兩個 agent 等 MCP server 啟動的時間有限（Codex 桌面 App
+  實測 60 秒就放棄），而第一次下載 dbhub 可能更久，在 agent 裡等不到它裝完。在終端機執行一次
+  `node <本 plugin>/scripts/start-dbhub.js --install-dbhub`，看到 `tp-dbhub: installed …` 再開 agent。
+  Codex 的 `<本 plugin>` 在 `~/.codex/plugins/cache/<市集>/turbo-plugin-multi-environment-db/<版本>/`。
+  升級 dbhub 版本後要再做一次。
+- **dbhub 裝在使用者資料夾底下的快取位置**：這兩個 agent 不提供 `CLAUDE_PLUGIN_DATA`，所以 dbhub 裝在
+  `turbo-plugin-multi-environment-db-<使用者名稱>/`（Windows 在 `%LOCALAPPDATA%` 底下）。
 - **沒有 SessionStart 提醒**：缺 Node.js 或 peer worktree 缺 `dbhub.local.toml` 時不會在開對話時提醒，由 `tp-setup` 檢查。
 - **寫入確認一律用一般訊息問**，只認你明確選了確認那一項（見 `tp-db-management` 的「寫入」）。
 - **`turbo-plugin-feedback` 要另外裝**：這兩個 agent 沒有 plugin 相依機制。
@@ -294,7 +301,7 @@ repo 根 README 的「用 Codex 安裝」與「用 Grok Build（Cursor）安裝�
 - 啟動器安裝 dbhub 的測試：`tests/unit/scripts/{Start-DbhubInstall.test.ps1,start-dbhub-install.test.sh}`
   （用 `assets/fake-npm-cli.js` 代替 npm，不下載：首次安裝後啟動 / 第二次不碰 npm / 裝一半的會重裝 /
   失敗時說明原因且不留東西 / 啟動器被砍掉安裝仍會完成 / 死掉的鎖會被接手 / 兩個同時啟動只裝一次 /
-  等待中安裝者死掉會接手 / 舊版本會被清掉 / 暫存資料夾退路別人可寫就拒絕）。
+  等待中安裝者死掉會接手 / 舊版本會被清掉 / 快取資料夾退路別人可寫就拒絕）。
 - 寫入權限檢查與專案路徑退路：`tests/unit/scripts/{Start-Dbhub.test.ps1,start-dbhub.test.sh}`。
 - Codex / Grok Build 的 MCP 宣告：`tests/unit/agent-mcp.test.sh`（用假的 Codex plugin 快取跑 `mcp/codex.json` 裡那段啟動程式）。
 - 環境改名腳本測試：`tests/unit/scripts/{Rename-DbEnvironment.test.ps1,rename-db-environment.test.sh}`
