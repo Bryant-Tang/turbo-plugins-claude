@@ -63,10 +63,10 @@ const os = require('os');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 
-const DBHUB_SPEC = '@bytebase/dbhub@1.4.0';
+const DBHUB_SPEC = '@bytebase/dbhub@2.9.0';
 // The only database driver installed next to dbhub; pinned like dbhub and bumped together with it
 // (keep it inside the range dbhub's own package.json declares). See WHICH DRIVERS below.
-const DRIVER_SPECS = ['mssql@11.0.2'];
+const DRIVER_SPECS = ['mssql@12.7.0'];
 // Forward-slash form, used only in messages so they read the same on every platform.
 const CONFIG_REL = '.turbo-plugin/dbhub.local.toml';
 
