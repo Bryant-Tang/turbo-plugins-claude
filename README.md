@@ -100,6 +100,32 @@ Settings > Hooks）信任 `turbo-plugin-git-svn` 的兩個 hook，**再開一個
 plugin 更新之後若又提示審核，照同樣步驟重新信任。與 Claude Code 的差異見
 [plugins/turbo-plugin-git-svn/README.md](plugins/turbo-plugin-git-svn/README.md) 的「在 Codex 上使用」。
 
+### 用 Grok Build（Cursor）安裝 `turbo-plugin-git-svn`
+
+**從 GitHub 匯入（建議，免費方案可用）**：左側「自訂」→「新增市集」→「匯入 GitHub 儲存庫」，貼上
+`https://github.com/Bryant-Tang/turbo-plugins-claude`，在出現的「Turbo Plugins」區塊裡連接 `turbo-plugin-git-svn`。
+匯入只讀 `main`，貼分支網址也一樣；清單來自 repo 根的 `.cursor-plugin/marketplace.json`，只列有支援 Cursor 的 plugin。
+
+**個人本機安裝**：不需要 Cursor 的團隊方案，把 plugin 資料夾放進 `~/.cursor/plugins/local/`，再執行 **Developer: Reload Window**
+或重開 Cursor。Windows（PowerShell）：
+
+```
+git clone https://github.com/Bryant-Tang/turbo-plugins-claude "$env:USERPROFILE\turbo-plugins-claude"
+New-Item -ItemType Directory "$env:USERPROFILE\.cursor\plugins\local" -Force | Out-Null
+Copy-Item -Recurse "$env:USERPROFILE\turbo-plugins-claude\plugins\turbo-plugin-git-svn" "$env:USERPROFILE\.cursor\plugins\local\"
+```
+
+macOS / Linux：
+
+```
+git clone https://github.com/Bryant-Tang/turbo-plugins-claude ~/turbo-plugins-claude
+mkdir -p ~/.cursor/plugins/local
+cp -R ~/turbo-plugins-claude/plugins/turbo-plugin-git-svn ~/.cursor/plugins/local/
+```
+
+更新時在 clone 下來的資料夾 `git pull`，刪掉 `~/.cursor/plugins/local/turbo-plugin-git-svn` 再複製一次。
+與 Claude Code 的差異見 [plugins/turbo-plugin-git-svn/README.md](plugins/turbo-plugin-git-svn/README.md) 的「在 Cursor 上使用」。
+
 ## 更新
 
 1. 在 Claude Code 聊天視窗使用 `/plugin`
