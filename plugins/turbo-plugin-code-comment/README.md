@@ -29,6 +29,13 @@ C# 與 JavaScript / TypeScript 的**註解撰寫慣例** skill 集。turbo-plugi
 **送進 public repo 前的消毒規則**（內部位址、機器路徑、客戶名換成 placeholder；技術細節照實保留）。
 相依宣告**不帶版本約束**，理由見 `turbo-plugin-feedback/README.md`。
 
+## 在 Codex 與 Grok Build 上使用
+
+本 plugin 也能裝在 Codex（CLI 與桌面 App）與 Grok Build（原 Cursor，個人本機安裝）上。安裝方式見 repo 根 README 的「用 Codex 安裝」與「用 Grok Build（Cursor）安裝」。
+兩支 skill 都只是寫註解的慣例，沒有腳本、沒有提問、不引用安裝路徑，所以內容不必改，在三個 agent 上行為相同。
+Codex 用 `$tp-csharp-comment` 呼叫（或讓它依描述自動套用），Grok Build 用 `/tp-csharp-comment`。
+`turbo-plugin-feedback` 要另外裝：這兩個 agent 沒有 plugin 相依機制。
+
 ## 測試
 
 自動化測試套件（慣例佈局，CI 自動探索，新增此 plugin 零改 workflow）：

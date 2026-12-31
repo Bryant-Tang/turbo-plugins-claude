@@ -1,0 +1,17 @@
+{
+  "name": "turbo-plugin-feedback",
+  "version": "0.1.0",
+  "description": "把 turbo-plugin 的 bug / 沉默失敗 / 功能缺口回報成 GitHub issue 的 skill(tp-report-issue),含 public repo 的消毒規則。純 skill,無 script。Codex 與 Grok Build 沒有 plugin 相依機制,要另外安裝。",
+  "license": "MIT",
+  "repository": "https://github.com/Bryant-Tang/turbo-plugins-claude",
+  "author": {
+    "name": "Bryant Tang"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Turbo feedback",
+    "shortDescription": "把 turbo-plugin 的問題整理成 GitHub issue 回報",
+    "developerName": "Bryant Tang",
+    "category": "Coding"
+  }
+}

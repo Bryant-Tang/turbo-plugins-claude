@@ -8,6 +8,8 @@ allowed-tools: Read, Grep, Glob, Bash, AskUserQuestion
 
 # tp-report-issue
 
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex、Grok Build):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問、哪些步驟要在 sandbox 外執行。安裝路徑就是本檔往上兩層的目錄;本 plugin 的名稱是 `turbo-plugin-feedback`。
+
 ## Purpose
 
 把「實際用 turbo-plugin 時遇到的問題」變成一則**可以被行動**的 GitHub issue。
@@ -42,6 +44,8 @@ allowed-tools: Read, Grep, Glob, Bash, AskUserQuestion
 ```
 gh issue list --repo <repo> --search "<關鍵字>" --state all
 ```
+
+> **在 Codex、Grok Build 上**:`gh` 要連網,在 sandbox 裡會失敗,這一步與 Step 6 的送出都在 sandbox 外執行(見 `assets/agent-compat.md`)。`gh` 沒裝或沒登入時,照實告訴使用者要先裝好並跑 `gh auth login`,不要改用別的方式送出。
 
 `--state all` 是必要的:可能已經修好而你本機版本還沒更新;也可能修法跟你預期的不同,**那件事本身
 就值得知道**。找到相同的就不要再開一則——改成回報「在 <版本> 上仍然會發生」,或直接告訴使用者
