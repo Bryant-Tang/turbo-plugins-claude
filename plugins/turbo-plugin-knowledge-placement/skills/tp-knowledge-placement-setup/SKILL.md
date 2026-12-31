@@ -33,7 +33,7 @@ Bash / PowerShell / Python / Node.js 做檔案操作。委派 subagent 時一併
 2. **讀目標 `CLAUDE.md`**(不存在則視為空)。
 
 3. **找 `<!-- turbo-plugin:begin knowledge-placement -->` 到 `<!-- turbo-plugin:end knowledge-placement -->`**:
-   - **有**:整段取代成 `assets/claudemd-knowledge-placement-snippet.md` 的內容。標記**外面**的內容
+   - **有**:整段取代成 `${CLAUDE_PLUGIN_ROOT}/skills/tp-knowledge-placement-setup/assets/claudemd-knowledge-placement-snippet.md` 的內容。標記**外面**的內容
      一個字都不要動——那是使用者自己寫的。
    - **沒有**:把整份 snippet(含兩個標記)附加到檔案末尾。
 
@@ -57,5 +57,5 @@ Bash / PowerShell / Python / Node.js 做檔案操作。委派 subagent 時一併
 
 - 符合上面「也要寫進 `AGENTS.md`」的情況時,`AGENTS.md` 同樣含恰好一組標記,內容與 snippet 一致。
 - 目標 `CLAUDE.md` 含**恰好一組** `knowledge-placement` 標記(不是零組,也不是兩組)。
-- 標記之間的內容與 `assets/claudemd-knowledge-placement-snippet.md` 一致。
+- 標記之間的內容與 `${CLAUDE_PLUGIN_ROOT}/skills/tp-knowledge-placement-setup/assets/claudemd-knowledge-placement-snippet.md` 一致。
 - 標記外原有的內容逐字保留。
