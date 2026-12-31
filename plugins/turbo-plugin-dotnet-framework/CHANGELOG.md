@@ -2,6 +2,18 @@
 
 本檔記錄 turbo-plugin-dotnet-framework 的版本變更,格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)。
 
+## [0.5.0](https://github.com/Bryant-Tang/turbo-plugins-claude/compare/turbo-plugin-dotnet-framework--v0.4.3...turbo-plugin-dotnet-framework--v0.5.0) (2026-12-31)
+
+
+### Added
+
+* **dotnet-framework:** 可以用 Codex 與 Grok Build 安裝 ([2b278df](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/2b278dff45d663f64d3afb618c1b46ff3d1a8d11))
+
+
+### Documentation
+
+* **dotnet-framework:** 改用 turbo-plugin-multi-environment-db 的新名稱 ([85513b0](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/85513b05f117dbc33c6f43ae15b904417effda7c))
+
 ## [0.4.3](https://github.com/Bryant-Tang/turbo-plugins-claude/compare/turbo-plugin-dotnet-framework--v0.4.2...turbo-plugin-dotnet-framework--v0.4.3) (2026-11-05)
 
 
