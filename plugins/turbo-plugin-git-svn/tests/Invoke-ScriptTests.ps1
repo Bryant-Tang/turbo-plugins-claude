@@ -73,7 +73,7 @@ $sandboxBase = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($scriptDi
 $null = New-Item -ItemType Directory -Path $sandboxBase -Force
 
 # ─── No-scripts plugin detection (U5) ────────────────────────────────────────
-# A pure-skill plugin (e.g. code-comment) has no scripts/ dir and no *.test.ps1. It
+# A pure-skill plugin (e.g. feedback) has no scripts/ dir and no *.test.ps1. It
 # must still go green: skip the lint pre-flight (nothing to lint) and skip the Pester
 # framework gate (no Pester run to gate, so a Pester-less runner must not be forced red).
 # Retained for reference/reporting only. The lint no longer keys on it: a pure-skill plugin still
