@@ -58,7 +58,7 @@ if [[ "$SKIP_PREFLIGHT" -ne 0 ]]; then
     echo "Pre-flight lint: SKIPPED (SKIP_PREFLIGHT=1)"
     echo ""
 elif [[ ! -d "$SCRIPTS_DIR" ]]; then
-    # No scripts/ dir (pure-skill plugin, e.g. code-comment): nothing to lint (U5).
+    # No scripts/ dir (pure-skill plugin, e.g. feedback): nothing to lint (U5).
     echo "Pre-flight lint: SKIPPED (no scripts/ dir at $SCRIPTS_DIR — pure-skill plugin)"
     echo ""
 else
