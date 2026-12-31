@@ -147,8 +147,21 @@ echo 'FILES'
 # deriving it from the printed list is what makes it cover the files inside an expanded
 # unversioned directory too -- those are not in `svn status` at all, only in the expansion.
 FILES_OUT="$(mktemp)"
-trap 'rm -f "$FILES_OUT"' EXIT
-svn_status_xml "$REMOTE_PATH" | while IFS=$'\t' read -r status filepath; do
+STATUS_OUT="$(mktemp)"
+trap 'rm -f "$FILES_OUT" "$STATUS_OUT"' EXIT
+svn_status_xml "$REMOTE_PATH" > "$STATUS_OUT"
+
+# Which of them git ignores, asked once for the whole list rather than once per path (issue #228):
+# a git process per file is minutes of silence on a push of a few thousand files. Progress lines go
+# to stderr -- stdout is the BODY / FILES / BINARY report the SKILL parses.
+STATUS_COUNT="$(grep -c . "$STATUS_OUT" || true)"
+echo "Checking which of $STATUS_COUNT changed path(s) git ignores..." >&2
+declare -A IGNORED=()
+while IFS= read -r ignored_path; do
+  [[ -n "$ignored_path" ]] && IGNORED["p:$ignored_path"]=1
+done < <(cut -f2- "$STATUS_OUT" | list_git_ignored_paths "$REMOTE_PATH")
+
+while IFS=$'\t' read -r status filepath; do
   [[ -z "$filepath" ]] && continue
   case "$status" in
     '?') diff_status='A' ;;
@@ -156,7 +169,7 @@ svn_status_xml "$REMOTE_PATH" | while IFS=$'\t' read -r status filepath; do
     'M') diff_status='M' ;;
     *)   continue ;;
   esac
-  if git -C "$REMOTE_PATH" check-ignore -q "$filepath" 2>/dev/null; then
+  if [[ -n "${IGNORED[p:$filepath]:-}" ]]; then
     kind='ignored'
   else
     kind='tracked'
@@ -173,7 +186,8 @@ svn_status_xml "$REMOTE_PATH" | while IFS=$'\t' read -r status filepath; do
   if [[ "$diff_status" == 'A' && "$kind" == 'tracked' && -d "$REMOTE_PATH/$filepath" ]]; then
     expand_unversioned_dir "$REMOTE_PATH" "$filepath"
   fi
-done > "$FILES_OUT"
+done < "$STATUS_OUT" > "$FILES_OUT"
+echo "Listed $(grep -c . "$FILES_OUT" || true) file(s) for this push." >&2
 cat "$FILES_OUT"
 
 # Files SVN will call binary even though git calls them text. svn:eol-style cannot be set on such a
