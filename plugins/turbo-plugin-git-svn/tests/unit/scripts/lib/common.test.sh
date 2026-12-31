@@ -6,6 +6,8 @@
 #   - probe_git_version            — happy (git on PATH >= 2.31)
 #   - assert_svn_version           — pre-1.9 rejected / 1.9 boundary / unparseable fails loudly
 #   - expand_unversioned_dir       — recursive listing / ignored children / metadata skip / non-dir
+#   - list_git_ignored_paths       — batch check-ignore, exit-1 "none", 128 fallback (#228)
+#   - list_svn_binary_mime_paths   — batch propget mapped back from absolute paths (#228)
 #   - svn_target                   — peg-revision escape for '@' filenames (unconditional)
 #   - get_normalized_absolute_path — /c/foo Git-Bash style, forward-slash, empty
 #   - get_main_worktree            — fresh git init top-level + linked worktree + explicit root
@@ -1430,6 +1432,111 @@ test_expand_unversioned_dir_ignores_non_directories() {
     out="$(expand_unversioned_dir "$repo" 'DoesNotExist')"
     assertEquals 'a missing target yields nothing' '' "$out"
     rm -rf "$repo"
+}
+
+# --- list_git_ignored_paths (issue #228) ---------------------------------------------------------
+# One check-ignore for many paths. The answers must be exactly what the per-path form gives.
+
+test_list_git_ignored_paths_matches_per_path_answers() {
+    local repo out
+    repo="$(mktemp -d)"
+    git -C "$repo" init -q -b main >/dev/null 2>&1
+    printf '%s\n' '*.log' 'build/' > "$repo/.gitignore"
+    mkdir -p "$repo/build" "$repo/src dir"
+    : > "$repo/a.log"; : > "$repo/build/x.txt"; : > "$repo/src dir/中文 b.txt"; : > "$repo/keep.txt"
+
+    out="$(printf '%s\n' 'a.log' 'keep.txt' 'build/x.txt' '' 'src dir/中文 b.txt' | list_git_ignored_paths "$repo")"
+    assertEquals 'only the ignored paths, as given, in order' "$(printf '%s\n' 'a.log' 'build/x.txt')" "$out"
+    rm -rf "$repo"
+}
+
+test_list_git_ignored_paths_none_ignored_is_not_a_failure() {
+    local repo out rc
+    repo="$(mktemp -d)"
+    git -C "$repo" init -q -b main >/dev/null 2>&1
+    : > "$repo/keep.txt"
+    out="$(printf '%s\n' 'keep.txt' | list_git_ignored_paths "$repo")"; rc=$?
+    assertEquals 'exit 1 from check-ignore means "none", not an error' 0 "$rc"
+    assertEquals 'nothing printed' '' "$out"
+    out="$(printf '' | list_git_ignored_paths "$repo")"; rc=$?
+    assertEquals 'empty input is fine' 0 "$rc"
+    assertEquals 'empty input prints nothing' '' "$out"
+    rm -rf "$repo"
+}
+
+test_list_git_ignored_paths_falls_back_when_git_cannot_answer() {
+    # A path beyond a symlink makes check-ignore fail outright (128). The per-path form treated that
+    # one path as "not ignored" and carried on; the batch must not let it decide the others.
+    local repo out
+    repo="$(mktemp -d)"
+    git -C "$repo" init -q -b main >/dev/null 2>&1
+    echo '*.log' > "$repo/.gitignore"
+    mkdir -p "$repo/real"
+    ln -s real "$repo/link"
+    : > "$repo/a.log"; : > "$repo/real/b.txt"
+    out="$(printf '%s\n' 'link/b.txt' 'a.log' | list_git_ignored_paths "$repo")"
+    assertEquals 'the answerable path still gets its answer' 'a.log' "$out"
+    rm -rf "$repo"
+}
+
+# --- list_svn_binary_mime_paths (issue #228) ----------------------------------------------------
+# One propget for many files. svn answers with ABSOLUTE paths, so these pin the mapping back.
+
+_mk_mime_wc() {
+    local tmp="$1"
+    svnadmin create "$tmp/repo" >/dev/null 2>&1 || return 1
+    svn checkout -q "file:///$(cygpath -m "$tmp/repo" 2>/dev/null || echo "$tmp/repo")" "$tmp/wc" >/dev/null 2>&1 || return 1
+    mkdir -p "$tmp/wc/a" "$tmp/wc/sp ace"
+    printf 'x\n' > "$tmp/wc/b.txt"
+    printf 'x\n' > "$tmp/wc/a/b.txt"
+    # '&' comes back as an XML entity ('<' '>' would too, but are not legal file names on Windows).
+    # ASCII on purpose: svn reads argv in the ANSI codepage, which on a Windows runner holds no CJK.
+    printf 'x\n' > "$tmp/wc/sp ace/x&y.txt"
+    printf 'x\n' > "$tmp/wc/at@2x.txt"
+    printf 'x\n' > "$tmp/wc/plain.txt"
+    printf 'x\n' > "$tmp/wc/text.txt"
+    ( cd "$tmp/wc" && svn add -q a b.txt 'sp ace' 'at@2x.txt@' plain.txt text.txt ) >/dev/null 2>&1 || return 1
+    ( cd "$tmp/wc" \
+        && svn propset -q svn:mime-type application/octet-stream 'a/b.txt' 'sp ace/x&y.txt' 'at@2x.txt@' \
+        && svn propset -q svn:mime-type text/x-foo text.txt ) >/dev/null 2>&1 || return 1
+}
+
+test_list_svn_binary_mime_paths_maps_absolute_answers_back() {
+    [[ "$HAS_SVN" -eq 1 ]] || { startSkipping; return 0; }
+    local tmp out
+    tmp="$(mktemp -d)"
+    _mk_mime_wc "$tmp" || { fail 'could not build the svn working copy'; rm -rf "$tmp"; return; }
+    out="$(printf '%s\n' 'b.txt' 'a/b.txt' 'sp ace/x&y.txt' 'at@2x.txt' 'plain.txt' 'text.txt' \
+        | list_svn_binary_mime_paths "$tmp/wc" | LC_ALL=C sort)"
+    assertEquals 'binary-marked files only; b.txt is not mistaken for a/b.txt; text/* is not binary' \
+        "$(printf '%s\n' 'a/b.txt' 'at@2x.txt' 'sp ace/x&y.txt' | LC_ALL=C sort)" "$out"
+    rm -rf "$tmp"
+}
+
+test_list_svn_binary_mime_paths_agrees_with_per_file_check_across_batches() {
+    [[ "$HAS_SVN" -eq 1 ]] || { startSkipping; return 0; }
+    local tmp out expect i
+    tmp="$(mktemp -d)"
+    svnadmin create "$tmp/repo" >/dev/null 2>&1
+    svn checkout -q "file:///$(cygpath -m "$tmp/repo" 2>/dev/null || echo "$tmp/repo")" "$tmp/wc" >/dev/null 2>&1
+    for ((i = 0; i < 450; i++)); do printf 'x\n' > "$tmp/wc/f$i.txt"; done
+    ( cd "$tmp/wc" && svn add -q f*.txt && svn propset -q svn:mime-type image/png f7.txt f250.txt f449.txt ) >/dev/null 2>&1
+    out="$(for ((i = 0; i < 450; i++)); do echo "f$i.txt"; done | list_svn_binary_mime_paths "$tmp/wc" | LC_ALL=C sort)"
+    expect="$(printf '%s\n' f250.txt f449.txt f7.txt)"
+    assertEquals 'answers from every batch are kept' "$expect" "$out"
+    rm -rf "$tmp"
+}
+
+test_list_svn_binary_mime_paths_falls_back_when_a_batch_fails() {
+    # An unversioned target makes propget give up part-way; the batch must still be answered.
+    [[ "$HAS_SVN" -eq 1 ]] || { startSkipping; return 0; }
+    local tmp out
+    tmp="$(mktemp -d)"
+    _mk_mime_wc "$tmp" || { fail 'could not build the svn working copy'; rm -rf "$tmp"; return; }
+    printf 'x\n' > "$tmp/wc/unversioned.txt"
+    out="$(printf '%s\n' 'unversioned.txt' 'a/b.txt' 'plain.txt' | list_svn_binary_mime_paths "$tmp/wc")"
+    assertEquals 'the versioned binary file is still found' 'a/b.txt' "$out"
+    rm -rf "$tmp"
 }
 
 # --- the --non-interactive shim (issue #137) ----------------------------------------------------

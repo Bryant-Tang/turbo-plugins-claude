@@ -534,6 +534,108 @@ svn_has_binary_mime() {
   return 0
 }
 
+# svn_has_binary_mime for a whole changeset at once (issue #228).
+#
+# One `svn propget` per file is what made a push of a few thousand files take most of an hour:
+# every process start costs on the order of 100 ms on Windows, and nothing was printed meanwhile.
+# This asks in batches instead -- propget takes many targets per call (it does NOT take --targets,
+# so the batches are sized to stay well under the Windows command-line limit).
+#
+# The answer has to be mapped back to OUR paths, and that is the part that is easy to get wrong:
+# propget --xml prints every target as an ABSOLUTE path, even when given a relative one, and on
+# Windows the prefix it puts in front may differ from ours in drive-letter case or come back as an
+# 8.3 short name (see the note in initialize-svn-eol-style.sh). So the prefix is never compared at
+# all: an answer is matched by which requested path it ENDS with, at a '/' boundary. When more than
+# one requested path fits (`b.txt` and `a/b.txt` both end `.../a/b.txt`), those few are asked one at
+# a time. When an answer fits none, the batch's paths came back in a shape this does not understand,
+# and the whole batch falls back to one call per file -- slow but never silently wrong.
+#
+# A batch whose output does not reach `</properties>` failed part-way (a target svn could not
+# read), and falls back the same way. The exit code cannot be used for this: a property that is
+# simply absent -- the usual answer -- already makes propget exit non-zero.
+#
+# $1: bridge worktree path. Reads repo-relative paths (already versioned) on stdin, one per line.
+# Echoes the ones carrying a mime type svn considers binary, one per line, in no particular order.
+list_svn_binary_mime_paths() {
+  local bridge="$1" p
+  local -a req=()
+  while IFS= read -r p; do
+    [ -n "$p" ] && req+=("$p")
+  done
+  [ "${#req[@]}" -gt 0 ] || return 0
+
+  local -a batch=()
+  local batch_len=0 i
+  for ((i = 0; i < ${#req[@]}; i++)); do
+    p="${req[$i]}"
+    batch+=("$p")
+    batch_len=$((batch_len + ${#p} + 2))
+    if [ "${#batch[@]}" -ge 200 ] || [ "$batch_len" -ge 12000 ] || [ "$i" -eq $((${#req[@]} - 1)) ]; then
+      _svn_binary_mime_batch "$bridge" "${batch[@]}"
+      batch=()
+      batch_len=0
+    fi
+  done
+  return 0
+}
+
+# One batch of list_svn_binary_mime_paths. $1: bridge; remaining args: repo-relative paths.
+_svn_binary_mime_batch() {
+  local bridge="$1"; shift
+  local -a paths=("$@") targets=()
+  local -A want=()
+  local p
+  for p in "${paths[@]}"; do
+    # "$p@" is svn_target, inlined: no subshell per path (issue #228).
+    targets+=("$p@")
+    want["p:${p//\\//}"]="$p"
+  done
+
+  local raw
+  raw="$( ( cd "$bridge" && svn propget svn:mime-type --xml "${targets[@]}" 2>/dev/null ) || true )"
+  if [[ "$raw" != *'</properties>'* ]]; then
+    for p in "${paths[@]}"; do
+      svn_has_binary_mime "$bridge" "$p" && printf '%s\n' "$p"
+    done
+    return 0
+  fi
+
+  local line abs val suffix rest
+  local -a hits=()
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    abs="${line#*path=\"}"; abs="${abs%%\"*}"
+    val="${line#*name=\"svn:mime-type\">}"; val="${val%%<*}"
+    abs="${abs//&lt;/<}"; abs="${abs//&gt;/>}"; abs="${abs//&quot;/\"}"; abs="${abs//&apos;/\'}"; abs="${abs//&amp;/\&}"
+    abs="${abs//\\//}"
+    # Every requested path that this absolute path ends with, at a '/' boundary.
+    hits=()
+    rest="$abs"
+    while [[ "$rest" == */* ]]; do
+      rest="${rest#*/}"
+      [ -n "${want[p:$rest]+x}" ] && hits+=("${want[p:$rest]}")
+    done
+    case "${#hits[@]}" in
+      0)
+        # Not a shape we understand -- answer this batch the slow, certain way instead.
+        for p in "${paths[@]}"; do
+          svn_has_binary_mime "$bridge" "$p" && printf '%s\n' "$p"
+        done
+        return 0 ;;
+      1)
+        [ -n "$val" ] || continue
+        case "$val" in text/*) continue ;; esac
+        printf '%s\n' "${hits[0]}" ;;
+      *)
+        for p in "${hits[@]}"; do
+          svn_has_binary_mime "$bridge" "$p" && printf '%s\n' "$p"
+        done ;;
+    esac
+  done < <(printf '%s' "$raw" | tr '\n' ' ' \
+    | grep -oE '<target[[:space:]]+path="[^"]*">[[:space:]]*<property[[:space:]]+name="svn:mime-type">[^<]*</property>' || true)
+  return 0
+}
+
 # The files in a changeset that will stop svn:eol-style from being set.
 #
 # Reads `<svn status letter><TAB><path>` lines on stdin and echoes `<why><TAB><path>` for the ones
@@ -563,14 +665,35 @@ list_svn_eol_blockers() {
     is_candidate["p:${c//\\//}"]=1
   done < <(list_svn_eol_candidates "$bridge")
 
+  # Read the changeset first, so the versioned files can be put to svn in one go rather than one
+  # propget each (issue #228) -- the answers are then looked up in the same order as before.
+  local -a st_list=() path_list=() versioned=()
   while IFS=$'\t' read -r status path; do
     [ -n "$path" ] || continue
     # Deletions have no working file left to translate, so they are never in scope.
     case "$status" in 'D'|'!') continue ;; esac
     [ -n "${is_candidate[p:${path//\\//}]:-}" ] || continue
+    st_list+=("$status")
+    path_list+=("$path")
+    case "$status" in 'M'|'A') versioned+=("$path") ;; esac
+  done
+
+  local -A is_binary=()
+  local b
+  if [ "${#versioned[@]}" -gt 0 ]; then
+    echo "Checking ${#versioned[@]} file(s) for an SVN binary mark..." >&2
+    while IFS= read -r b; do
+      [ -n "$b" ] && is_binary["p:$b"]=1
+    done < <(printf '%s\n' "${versioned[@]}" | list_svn_binary_mime_paths "$bridge")
+  fi
+
+  local i
+  for ((i = 0; i < ${#path_list[@]}; i++)); do
+    status="${st_list[$i]}"
+    path="${path_list[$i]}"
     case "$status" in
       # Already versioned: ask svn what it stored, because the content no longer decides.
-      'M'|'A') svn_has_binary_mime "$bridge" "$path" && printf 'existing\t%s\n' "$path" ;;
+      'M'|'A') [ -n "${is_binary[p:$path]:-}" ] && printf 'existing\t%s\n' "$path" ;;
       # Not in SVN yet: nothing has decided anything, so predict what `svn add` will do.
       *) svn_would_stamp_binary "$bridge/$path" && printf 'new\t%s\n' "$path" ;;
     esac
@@ -757,8 +880,9 @@ apply_svn_eol_style() {
   local p
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    # svn_target: a filename containing '@' is legal but makes svn read the tail as a peg revision.
-    targets+=("$(svn_target "$p")")
+    # svn_target, inlined so no subshell is forked per path (issue #228): a filename containing '@'
+    # is legal but makes svn read the tail as a peg revision.
+    targets+=("$p@")
   done < "$both"
 
   if [ "${#targets[@]}" -gt 0 ]; then
@@ -1189,6 +1313,10 @@ svn_log_format_xml() {
 # branch would only add a way for our parsing to disagree with svn's.
 #
 # Use it for FILE targets. Do NOT wrap fixed targets like '.', which have their own meaning to svn.
+#
+# In a loop over a whole changeset, write the same thing inline -- `"$p@"` -- instead of
+# `"$(svn_target "$p")"`: command substitution forks a subshell, and in Git Bash a fork costs tens
+# of milliseconds, which is minutes on a push of a few thousand files (issue #228).
 svn_target() { printf '%s@' "$1"; }
 
 # Echo the system ANSI codepage (CP_ACP) on Windows; empty elsewhere.
@@ -1293,16 +1421,58 @@ expand_unversioned_dir() {
   [[ -d "$abs_dir" ]] || return 0
 
   local child_abs child_rel
+  local -a children=()
   # .git / .svn are metadata, never content to be pushed. A bridge worktree always has both.
   while IFS= read -r child_abs; do
     [[ -z "$child_abs" ]] && continue
-    child_rel="${child_abs#"$remote_path/"}"
-    if git -C "$remote_path" check-ignore -q "$child_rel" 2>/dev/null; then
+    children+=("${child_abs#"$remote_path/"}")
+  done < <(find "$abs_dir" -type f -not -path '*/.git/*' -not -path '*/.svn/*' | LC_ALL=C sort)
+  [[ ${#children[@]} -gt 0 ]] || return 0
+
+  # One check-ignore for the whole directory, not one per file (issue #228).
+  local -A ignored=()
+  while IFS= read -r child_rel; do
+    [[ -n "$child_rel" ]] && ignored["p:$child_rel"]=1
+  done < <(printf '%s\n' "${children[@]}" | list_git_ignored_paths "$remote_path")
+
+  for child_rel in "${children[@]}"; do
+    if [[ -n "${ignored[p:$child_rel]:-}" ]]; then
       echo "A|ignored|$child_rel"
     else
       echo "A|tracked|$child_rel"
     fi
-  done < <(find "$abs_dir" -type f -not -path '*/.git/*' -not -path '*/.svn/*' | LC_ALL=C sort)
+  done
+}
+
+# `git check-ignore -q` for many paths at once (issue #228).
+#
+# Asking once per path costs a git process per file, which on Windows is on the order of 100 ms --
+# minutes of silence on a push of a few thousand files. `--stdin -z` answers them all in one
+# process; -z both ways, so no path needs quoting and no name can be split.
+#
+# The exit codes mean something different here and must not be read the way `-q` is: 0 = at least
+# one path is ignored, 1 = none is (an ordinary answer, NOT a failure), 128 = git could not answer.
+# On 128 every path is asked again on its own -- the per-path form treats an unanswerable path as
+# "not ignored" and carries on, and one such path must not decide the answer for all the others.
+#
+# $1: repository / worktree path. Reads repo-relative paths on stdin, one per line. Echoes the
+# ignored ones, one per line, exactly as they were given.
+list_git_ignored_paths() {
+  local repo="$1" in out rc=0 p
+  in="$(mktemp)"; out="$(mktemp)"
+  grep -v '^$' > "$in" || true
+  if [[ -s "$in" ]]; then
+    tr '\n' '\0' < "$in" | git -C "$repo" check-ignore --stdin -z > "$out" 2>/dev/null || rc=$?
+    case "$rc" in
+      0|1) tr '\0' '\n' < "$out" ;;
+      *)
+        while IFS= read -r p; do
+          if git -C "$repo" check-ignore -q "$p" 2>/dev/null; then printf '%s\n' "$p"; fi
+        done < "$in" ;;
+    esac
+  fi
+  rm -f "$in" "$out"
+  return 0
 }
 
 # Read the SOURCE BRANCH off a merge commit's own subject. Prints the name, or returns 1 when

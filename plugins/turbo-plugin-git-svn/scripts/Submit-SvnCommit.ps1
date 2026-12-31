@@ -223,18 +223,25 @@ try {
         # site after `svn commit`.
         $commitDisplay = @()
 
+        $changed = New-Object System.Collections.Generic.List[object]
         foreach ($line in $svnStatusLines) {
             if ([string]::IsNullOrWhiteSpace($line)) { continue }
             if (-not ($line -match '^([?!M])\s+(.+)$')) { continue }
-            $statusChar = $Matches[1]
-            $filePath   = $Matches[2].Trim()
+            $changed.Add([PSCustomObject]@{ Status = $Matches[1]; Path = $Matches[2].Trim() })
+        }
 
-            $eaCheckIgnore = $ErrorActionPreference
-            $ErrorActionPreference = 'SilentlyContinue'
-            & git -C $remote.Path check-ignore -q $filePath 2>$null | Out-Null
-            $checkIgnoreExit = $LASTEXITCODE
-            $ErrorActionPreference = $eaCheckIgnore
-            if ($checkIgnoreExit -eq 0) {
+        # Asked once for the whole list, not once per path (issue #228): a git process per file was
+        # minutes of silence on a push of a few thousand files.
+        Write-Output "Checking which of $($changed.Count) changed path(s) git ignores..."
+        $ignoredSet = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+        $changedPaths = @($changed | ForEach-Object { $_.Path })
+        foreach ($ig in @(Get-GitIgnoredPath -RepoPath $remote.Path -Path $changedPaths)) { $null = $ignoredSet.Add($ig) }
+
+        foreach ($ch in $changed) {
+            $statusChar = $ch.Status
+            $filePath   = $ch.Path
+
+            if ($ignoredSet.Contains($filePath)) {
                 Write-Output "Skipping git-ignored ($statusChar): $filePath"
                 continue
             }
@@ -391,7 +398,7 @@ wrong side. Rerun with -ClearBinaryMime to drop svn:mime-type from them.
                 throw "This SVN path changed while the push was being prepared (local r$localRev, this path last changed at r$pathRevNow). Nothing was sent to SVN."
             }
 
-            Write-Output "Committing to SVN..."
+            Write-Output "Committing $(@($commitTargets).Count) item(s) to SVN..."
             Write-SvnTargetsFile -Path $targetsCommit -Targets $commitTargets
             $commitLines = & svn commit @depthArgs --file $msgFile --encoding UTF-8 --targets $targetsCommit @dotTarget
             if ($LASTEXITCODE -ne 0) { throw 'svn commit failed' }

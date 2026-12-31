@@ -232,10 +232,19 @@ set +e
   # Capture-first (under `set +e`) so an svn failure aborts the push instead of silently looking
   # like "no changes" — which would clean the pins and leave git ahead of an un-pushed SVN.
   XML_PASS1="$(svn_status_xml "$REMOTE_PATH")" || { echo "Error: svn status failed; aborting (pins retained for retry)." >&2; exit 1; }
+
+  # Asked once for the whole list, not once per path (issue #228): a git process per file was
+  # minutes of silence on a push of a few thousand files.
+  echo "Checking which of $(printf '%s' "$XML_PASS1" | grep -c . || true) changed path(s) git ignores..."
+  declare -A IGNORED=()
+  while IFS= read -r ignored_path; do
+    [[ -n "$ignored_path" ]] && IGNORED["p:$ignored_path"]=1
+  done < <(printf '%s\n' "$XML_PASS1" | cut -f2- | list_git_ignored_paths "$REMOTE_PATH")
+
   while IFS=$'\t' read -r status filepath; do
     [[ -z "$filepath" ]] && continue
 
-    if git -C "$REMOTE_PATH" check-ignore -q "$filepath" 2>/dev/null; then
+    if [[ -n "${IGNORED[p:$filepath]:-}" ]]; then
       echo "Skipping git-ignored ($status): $filepath"
       continue
     fi
@@ -243,11 +252,13 @@ set +e
     # svn_target: append the peg-revision escape. A filename containing '@' is legal in SVN and
     # checks out fine, but passing it as a TARGET makes svn read everything after the last '@' as a
     # revision (issue #34). Escaped here at collection time so every downstream svn call gets it.
+    # Written inline as "$filepath@" rather than "$(svn_target ...)": that would fork a subshell
+    # per path, which in Git Bash is minutes on a push of a few thousand files (issue #228).
     case "$status" in
-      '?') TO_ADD+=("$(svn_target "$filepath")")
+      '?') TO_ADD+=("$filepath@")
            TO_ADD_RAW+=("$filepath") ;;
-      '!') TO_DEL+=("$(svn_target "$filepath")") ;;
-      'M') MODIFIED_TO_COMMIT+=("$(svn_target "$filepath")")
+      '!') TO_DEL+=("$filepath@") ;;
+      'M') MODIFIED_TO_COMMIT+=("$filepath@")
            COMMIT_DISPLAY+=("M	$filepath") ;;
     esac
   done <<< "$XML_PASS1"
@@ -274,7 +285,7 @@ set +e
     ADD_FORCE=()
     NO_AUTOPROPS_FILES=()
     while IFS= read -r nb_path; do
-      [[ -n "$nb_path" ]] && NO_AUTOPROPS_FILES+=("$(svn_target "$nb_path")")
+      [[ -n "$nb_path" ]] && NO_AUTOPROPS_FILES+=("$nb_path@")
     done < <(list_new_svn_binary_files "$REMOTE_PATH" "${TO_ADD_RAW[@]}")
     if [[ ${#NO_AUTOPROPS_FILES[@]} -gt 0 ]]; then
       write_svn_targets_file "$TARGETS_ADD" "${NO_AUTOPROPS_FILES[@]}" || exit 1
@@ -296,7 +307,7 @@ set +e
   while IFS=$'\t' read -r status filepath; do
     [[ -z "$filepath" ]] && continue
     if [[ "$status" == 'A' || "$status" == 'D' ]]; then
-      COMMIT_TARGETS+=("$(svn_target "$filepath")")
+      COMMIT_TARGETS+=("$filepath@")
       COMMIT_DISPLAY+=("$status	$filepath")
     fi
   done <<< "$XML_PASS2"
@@ -408,7 +419,7 @@ set +e
     exit "$EXIT_PATH_CHANGED_BEFORE_COMMIT"
   fi
 
-  echo "Committing to SVN..."
+  echo "Committing ${#COMMIT_TARGETS[@]} item(s) to SVN..."
   write_svn_targets_file "$TARGETS_COMMIT" "${COMMIT_TARGETS[@]}" || exit 1
   COMMIT_OUT="$(svn commit ${DEPTH_ARGS[@]+"${DEPTH_ARGS[@]}"} --file "$MSG_FILE" --encoding UTF-8 --targets "$TARGETS_COMMIT" ${DOT_TARGET[@]+"${DOT_TARGET[@]}"})" || exit 1
   # issue #79: print OUR OWN path list rather than svn's. svn renders its per-path progress lines in
