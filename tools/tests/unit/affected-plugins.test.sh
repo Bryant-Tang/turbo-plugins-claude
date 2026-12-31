@@ -73,9 +73,9 @@ test_deeply_nested_path_resolves_to_its_plugin() {
 test_blank_lines_between_entries_are_ignored() {
     run_with 'plugins/turbo-plugin-git-svn/scripts/a.sh
 
-plugins/turbo-plugin-code-comment/skills/x/SKILL.md
+plugins/turbo-plugin-feedback/skills/x/SKILL.md
 '
-    assertEquals 'plugins/turbo-plugin-git-svn plugins/turbo-plugin-code-comment' "$OUT"
+    assertEquals 'plugins/turbo-plugin-git-svn plugins/turbo-plugin-feedback' "$OUT"
 }
 
 # ── rename / move: git reports BOTH paths, and both must count ───────────────
@@ -339,7 +339,7 @@ test_output_is_exactly_one_line() {
     # The caller writes this straight into GITHUB_OUTPUT as `list=<output>`. A second line there
     # would corrupt the step output rather than merely being ignored.
     local lines
-    lines="$(printf 'plugins/turbo-plugin-git-svn/a.sh\nplugins/turbo-plugin-code-comment/b.sh\n' \
+    lines="$(printf 'plugins/turbo-plugin-git-svn/a.sh\nplugins/turbo-plugin-feedback/b.sh\n' \
         | bash "$SCRIPT_UNDER_TEST" | wc -l)"
     assertEquals '1' "$(printf '%s' "$lines" | tr -d '[:space:]')"
 }

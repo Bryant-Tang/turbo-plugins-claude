@@ -2,16 +2,14 @@
 
 Some Claude plugins that handle a .NET Framework Web + git↔SVN bridged dev process.
 
-turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝你需要的那塊：
-（第六個 `turbo-plugin-feedback` 是共用件，下面每一個都相依它，會自動一起裝上。）
+turbo-plugins-claude 收納三個正交、各自獨立安裝的 plugin。只裝你需要的那塊：
+（第四個 `turbo-plugin-feedback` 是共用件，下面每一個都相依它，會自動一起裝上。）
 
 | Plugin | 用途 | 需要 setup? |
 |---|---|---|
 | **`turbo-plugin-git-svn`** | git↔SVN bridge + 設定入口（setup / pull / push / checkout-svn-branch / svn-log / merge / request-merge / suggest-ignore / commit-msg） | 是（`/tp-setup`） |
 | **`turbo-plugin-dotnet-framework`** | .NET Framework Web 本機開發（build / run / stop / publish / cleanup-orphan-iis，IIS Express + MSBuild） | 否（設定用到才建，可自我修復） |
 | **`turbo-plugin-multi-environment-db`** | 多環境 DB 輔助（`tp-db-management` skill + `tp-dbhub` MCP server） | 複製 `dbhub.example.toml` → `dbhub.local.toml` 填值 |
-| **`turbo-plugin-code-comment`** | C# / JS / TS 註解撰寫慣例（`tp-csharp-comment` / `tp-js-comment`） | 否（純 skill） |
-| **`turbo-plugin-knowledge-placement`** | 「這件事該寫在哪」的判準 + 把 agent 記憶匯出成交接文件（`tp-knowledge-placement-setup` / `tp-export-handover`） | 是（`/tp-knowledge-placement-setup`，每個專案一次） |
 | `turbo-plugin-feedback` | 把 turbo-plugin 的問題回報成 issue（`tp-report-issue`，含 public repo 消毒規則）。**不必自己裝**——上面每一個都相依它 | 否（純 skill） |
 
 ### 怎麼選
@@ -19,9 +17,7 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
 - 只要 git↔SVN 橋接工作流 → 裝 **`turbo-plugin-git-svn`**。
 - 還要在本機跑 .NET Framework Web（IIS Express）→ 加裝 **`turbo-plugin-dotnet-framework`**。
 - 要用 DBHub 唯讀檢視多環境 DB + SQL 標準化 → 加裝 **`turbo-plugin-multi-environment-db`**。
-- 只想要程式碼註解慣例（不碰 SVN / IIS / DB）→ 單裝 **`turbo-plugin-code-comment`** 即可，無需 setup。
 - **好幾個專案要讓 agent 一起處理** → 把它們**合併成一個 mono repo**（`repo/proj-1` + `repo/proj-2` + …），再照上面挑 plugin 即可。見下方「多個專案：請用 mono repo」。
-- 常搞不清楚「這條規範該寫進 `CLAUDE.md`、`docs/`、還是讓 agent 記著」，或者**換人接手時那些只有現在成立的事會整批消失** → 加裝 **`turbo-plugin-knowledge-placement`**。它**刻意不被任何 plugin 相依**：用了 SVN 橋接不代表就得接受這套文件方法。
 - **遇到 plugin 本身的問題** → 不必做任何事：每個 plugin 都相依 `turbo-plugin-feedback`，它的 `tp-report-issue` 會主動把問題整理成 issue（送出前會先讓你過目）。
 
 > `.turbo-plugin/` 設定目錄由各 plugin 共用。`turbo-plugin-git-svn` 的 `/tp-setup` 會建立它；只裝 dotnet plugin 時不必先做任何事——需要寫設定的一方會自己把目錄、檔案與自己的區塊建起來。
@@ -40,6 +36,45 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
 > 已經裝了 `turbo-plugin-multi-repo-workspace` 的話，用 `/plugin` → `Installed` 把它解除安裝；
 > 往後不會再有更新。工作區根那份由它注入的 `CLAUDE.md` 區塊可以直接刪掉。
 
+### 已停用：`turbo-plugin-code-comment` 與 `turbo-plugin-knowledge-placement`
+
+這兩個 plugin 已經停用並從 marketplace 移除，往後不會再有更新（issue #235、#236）。註解寫法、規則與文件該放哪裡
+這類**非功能性的慣例**，跟各專案自己的習慣綁得很緊，交給各專案用自己的 skill、`CLAUDE.md`／`AGENTS.md` 或其他
+機制處理，這個 marketplace 不再提供。
+
+**已經裝了的話，照自己用的 agent 移除：**
+
+- **Claude Code**：`/plugin` → `Installed`，把兩個 plugin 解除安裝。專案 `.claude/settings.json` 的
+  `enabledPlugins` 若有 `turbo-plugin-code-comment@…`、`turbo-plugin-knowledge-placement@…`，一起刪掉。
+- **Codex**：
+  ```
+  codex plugin remove turbo-plugin-code-comment@turbo-plugins-claude
+  codex plugin remove turbo-plugin-knowledge-placement@turbo-plugins-claude
+  ```
+- **Grok Build（Cursor）**：用「匯入 GitHub 儲存庫」裝的，在「自訂 → 市集」的 Turbo Plugins 區塊把兩個 plugin
+  斷開；用本機資料夾裝的，刪掉 `~/.cursor/plugins/local/` 底下的 `turbo-plugin-code-comment` 與
+  `turbo-plugin-knowledge-placement` 資料夾，再執行 **Developer: Reload Window**。
+
+**清掉 knowledge-placement 寫進專案的區塊**：跑過 `/tp-knowledge-placement-setup` 的專案，`CLAUDE.md`（在 Codex
+或 Grok Build 上跑過的話還有 `AGENTS.md`）裡會有一段從 `<!-- turbo-plugin:begin knowledge-placement -->`
+到 `<!-- turbo-plugin:end knowledge-placement -->` 的區塊。移除 plugin 不會動到它，留著也不會出錯，只是內容不會
+再更新。不想要的話，連同這兩行標記整段刪掉即可，標記外你自己寫的內容不受影響。其他 plugin 的標記區塊
+（例如 `tp-setup` 的 base 區塊）名稱不同，不要一起刪。code-comment 沒有寫入任何專案檔案，不用清理。
+
+**還想繼續用**：把最後一版的 skill 資料夾複製到自己的專案，當成專案自己的 skill 維護。
+最後一版在 tag `turbo-plugin-code-comment--v0.1.1`（`plugins/turbo-plugin-code-comment/skills/` 底下的
+`tp-csharp-comment`、`tp-js-comment`）與 `turbo-plugin-knowledge-placement--v0.2.1`
+（`plugins/turbo-plugin-knowledge-placement/skills/` 底下的 `tp-knowledge-placement-setup`、`tp-export-handover`）。
+例如：
+
+```
+git clone --branch turbo-plugin-code-comment--v0.1.1 --depth 1 https://github.com/Bryant-Tang/turbo-plugins-claude turbo-plugins-last-code-comment
+```
+
+再把需要的 skill 資料夾整個複製到專案的 skill 目錄：Claude Code 是 `.claude/skills/`，Codex 是 `.agents/skills/`，
+Grok Build 是 `.cursor/skills/`。這兩版是照 Claude Code 寫的：在 Codex 或 Grok Build 上用
+`tp-knowledge-placement-setup` 時，要自己把寫入的目標從 `CLAUDE.md` 改成 `AGENTS.md`。
+
 ### 這個 marketplace 不做什麼
 
 這裡收的都是「**被綁在特定環境裡**」才會遇到的具體問題：只能用 SVN、只能用 .NET Framework。這些東西換個團隊就未必用得上，但在用得上的地方，細節（PowerShell 5.1 相容、CP950 中文檔名、IIS Express 的設定檔）沒人幫你處理。
@@ -49,6 +84,7 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
 - 需求討論、逐條轉成 spec、蒐集佐證
 - 規劃與實作的流程編排（plan / implement 類的 skill）
 - 程式碼審查、commit 訊息以外的一般性工作流
+- 註解寫法、規則與文件放哪裡這類非功能性的慣例（各專案自己決定，見上方「已停用」）
 
 理由是這些跟技術棧無關，而且已經有成熟的開源 plugin 在做。**在這裡重做一份，只會做出一個比較差的版本，還要自己維護。** 需要的話另外裝一個就好——各 plugin 之間不會互相干擾。
 
@@ -76,15 +112,11 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
       "enabledPlugins": {
         "turbo-plugin-git-svn@turbo-plugins-claude": true,
         "turbo-plugin-dotnet-framework@turbo-plugins-claude": true,
-        "turbo-plugin-multi-environment-db@turbo-plugins-claude": true,
-        "turbo-plugin-code-comment@turbo-plugins-claude": true,
-        "turbo-plugin-knowledge-placement@turbo-plugins-claude": true
+        "turbo-plugin-multi-environment-db@turbo-plugins-claude": true
       }
       ```
       `turbo-plugin-feedback` **不用列**——上面每一個都相依它，安裝時會自動帶上並一起啟用。
-      `turbo-plugin-knowledge-placement` 則相反：**沒有任何 plugin 相依它**，要用就得自己列上去。
 3. 若裝了 `turbo-plugin-git-svn`，在專案目錄啟動 Claude session 後執行 `/tp-setup` 完成 bootstrap。
-4. 若裝了 `turbo-plugin-knowledge-placement`，在每個專案執行一次 `/tp-knowledge-placement-setup`，把判準寫進該專案的 `CLAUDE.md`。
 
 ### 用 Codex 安裝
 
@@ -94,8 +126,6 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
 codex plugin marketplace add Bryant-Tang/turbo-plugins-claude
 codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
 codex plugin add turbo-plugin-dotnet-framework@turbo-plugins-claude
-codex plugin add turbo-plugin-code-comment@turbo-plugins-claude
-codex plugin add turbo-plugin-knowledge-placement@turbo-plugins-claude
 codex plugin add turbo-plugin-multi-environment-db@turbo-plugins-claude
 codex plugin add turbo-plugin-feedback@turbo-plugins-claude
 ```
