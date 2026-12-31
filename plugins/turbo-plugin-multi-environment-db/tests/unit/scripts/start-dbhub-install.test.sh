@@ -212,23 +212,23 @@ test_install_with_older_mssql_pin_is_replaced() {
     [ -e "$old" ]; assertFalse 'old-driver install removed' $?
 }
 
-# Without CLAUDE_PLUGIN_DATA the install falls back to the temp directory. On a shared host that
-# directory could have been created by someone else and pre-filled; running from it would run their
-# code as us. A fallback directory others can write to is refused.
-test_temp_fallback_writable_by_others_is_refused() {
+# Without CLAUDE_PLUGIN_DATA the install falls back to a per-user cache directory under HOME
+# [XDG_CACHE_HOME when set]. Should that directory have been created by someone else and
+# pre-filled, running from it would run their code as us. A fallback others can write to is refused.
+test_cache_fallback_writable_by_others_is_refused() {
     if [ "$(uname -s 2>/dev/null | cut -c1-5)" != 'Linux' ] && [ "$(uname -s)" != 'Darwin' ]; then
         startSkipping
     fi
     unset CLAUDE_PLUGIN_DATA
-    export TMPDIR="$WS/tmp"
-    mkdir -p "$TMPDIR"
+    export XDG_CACHE_HOME="$WS/cache"
+    mkdir -p "$XDG_CACHE_HOME"
     local user root
     user="$(node -e 'process.stdout.write(require("os").userInfo().username.replace(/[^A-Za-z0-9._-]/g,"_"))')"
-    root="$TMPDIR/turbo-plugin-multi-environment-db-$user"
+    root="$XDG_CACHE_HOME/turbo-plugin-multi-environment-db-$user"
     mkdir -p "$root"
     chmod 777 "$root"
     launch; local rc=$?
-    unset TMPDIR
+    unset XDG_CACHE_HOME
     assertEquals 'exit 0' 0 "$rc"
     grep -q 'refusing' "$WS/err"; assertTrue 'refuses the shared directory' $?
     assertEquals 'npm never ran' 0 "$(npm_calls)"
@@ -236,18 +236,18 @@ test_temp_fallback_writable_by_others_is_refused() {
 }
 
 # The same fallback, created fresh, is private to us and works.
-test_temp_fallback_is_created_private() {
+test_cache_fallback_is_created_private() {
     if [ "$(uname -s 2>/dev/null | cut -c1-5)" != 'Linux' ] && [ "$(uname -s)" != 'Darwin' ]; then
         startSkipping
     fi
     unset CLAUDE_PLUGIN_DATA
-    export TMPDIR="$WS/tmp"
-    mkdir -p "$TMPDIR"
+    export XDG_CACHE_HOME="$WS/cache"
+    mkdir -p "$XDG_CACHE_HOME"
     launch
-    unset TMPDIR
+    unset XDG_CACHE_HOME
     grep -q '^FAKE-DBHUB ' "$WS/out"; assertTrue 'installed and ran from the fallback' $?
     local root
-    root="$(ls -d "$WS/tmp"/turbo-plugin-multi-environment-db-* 2>/dev/null | head -1)"
+    root="$(ls -d "$WS/cache"/turbo-plugin-multi-environment-db-* 2>/dev/null | head -1)"
     [ -n "$root" ]; assertTrue 'fallback directory is per user' $?
     [ -n "$(find "$root" -maxdepth 0 -perm -o+w 2>/dev/null)" ]; assertFalse 'not writable by others' $?
 }
@@ -266,6 +266,31 @@ test_copy_is_reused_for_the_same_content_and_new_for_an_edit() {
     third="$(sed -n 's/^FAKE-DBHUB --transport stdio --config //p' "$WS/out")"
     assertNotEquals 'an edit gets a new copy' "$first" "$third"
     ls "$WS/data/configs/" | grep -q '\.tmp$'; assertFalse 'no temp file left' $?
+}
+
+# Codex and Grok Build give up on an MCP server long before a first download can finish, so the
+# README has people install from a terminal first. That install must be the one the agent finds.
+test_install_from_a_terminal_is_used_by_the_next_start() {
+    node "$SCRIPT_UNDER_TEST" --install-dbhub </dev/null >"$WS/inst" 2>&1; local rc=$?
+    assertEquals 'the terminal install succeeds' 0 "$rc"
+    grep -q 'tp-dbhub: installed' "$WS/inst"; assertTrue 'says it is installed' $?
+    launch
+    assertEquals 'the next start does not download again' 1 "$(npm_calls)"
+    grep -q '^FAKE-DBHUB ' "$WS/out"; assertTrue 'and runs dbhub' $?
+}
+
+# A relative XDG_CACHE_HOME is ignored [XDG rule]: it would resolve against each process's own
+# working directory, so a terminal and the agent would install to different places.
+test_relative_xdg_cache_home_is_ignored() {
+    if [ "$(uname -s 2>/dev/null | cut -c1-5)" != 'Linux' ] && [ "$(uname -s)" != 'Darwin' ]; then
+        startSkipping
+    fi
+    unset CLAUDE_PLUGIN_DATA
+    mkdir -p "$WS/home"
+    (cd "$WS" && HOME="$WS/home" XDG_CACHE_HOME="rel-cache" node "$SCRIPT_UNDER_TEST" "$WS" </dev/null >"$WS/out" 2>"$WS/err")
+    grep -q '^FAKE-DBHUB ' "$WS/out"; assertTrue 'installed and ran' $?
+    [ -e "$WS/rel-cache" ]; assertFalse 'nothing under the relative path' $?
+    ls -d "$WS/home/.cache"/turbo-plugin-multi-environment-db-* >/dev/null 2>&1; assertTrue 'installed under ~/.cache' $?
 }
 
 # shellcheck disable=SC1090
