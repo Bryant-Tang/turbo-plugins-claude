@@ -246,6 +246,10 @@ Script 印出 `Created tag: <branch>-release-<yyyy-MM-dd>-<NNN>`(serial 同日�
   - Windows + 無 Git Bash → 用 **PowerShell 工具**跑 `.ps1`。
   - Linux / macOS → 用 **Bash 工具**跑 `.sh`。
   Git Bash 偵測:依序檢查 `C:\Program Files\Git\bin\bash.exe`、`C:\Program Files (x86)\Git\bin\bash.exe`;都不存在再用 `where.exe bash`,但**排除** `System32\bash.exe`(那是 WSL,不是 Git Bash)。
+- **檔案很多時用背景執行,不要讓指令逾時把它砍掉**(issue #228):一次推上千個檔時,prepare(Step 2)與送出(Step 5)可能各要好幾分鐘(實例:約 4,500 個檔,prepare 就超過 5 分鐘)。送出若在中途被逾時中斷,bridge 會停在「新增已排程、merge 還沒 commit」的半完成狀態。所以跑 prepare 之前先估檔案數:bridge 已存在時用 `git diff --name-only remote-svn/<branch>...<branch>`,首推時用 `git ls-files`。**上千個檔**時:
+  - 先用一句白話告訴使用者「這次檔案很多,準備和送出都會比較久」。
+  - prepare 與送出都用**背景執行**(Claude Code 的 `run_in_background`);agent 沒有背景執行時,就把那次指令的逾時拉長到至少 30 分鐘。
+  - 腳本每個階段開始時都會印一行並附上檔案數(檢查 ignore、檢查 binary 標記、送出),等待期間照這幾行回報進度即可,**不要中途中斷它**。
 - **Body 由腳本鎖定,agent 只寫 title**:body = prepare 階段 `git log --no-merges` 取出的**所有非-merge commit subject**(`- ` 條列、無 hash、無 type 過濾),經 `MERGE_HEAD.tp_svn_body` temp 檔交付。commit 腳本只收 `--title`,自行組合 `title + 空行 + 鎖定 body`;**agent 不可傳自由 message / body**。要改 body 內容請 amend / rebase 對應 commit 後重跑 prepare。
 - **對使用者一律白話、不洩漏內部術語**:`title` / `鎖定 body` / `BODY` / `FILES` / `prepare` / token 名等是 agent / 腳本的**內部用語**,呈現給使用者(尤其 `AskUserQuestion` 問句與選項標籤)時一律換白話——例如 body 講「每個 commit 一行的條列、由系統自動帶出、不能在這裡改」、title 講「第一行標題」。內部結構描述(如「title + 鎖定 body」)只供 agent 對照,**不要照進使用者看得到的文字**。
 - **不輸出「Step N」流程編號 / 步驟標題**:本 SKILL 的 `Step 0`–`Step 6` 是**內部程序結構**,**不是要顯示給使用者的內容**。執行時不要印「Step 4 — 確認…」這類 step 標題或前言;使用者看到的應該只有實質內容(異動檔案 + `AskUserQuestion`)。Push 流程**唯一**對使用者輸出的地方是 Step 4 的「異動檔案 + AskUserQuestion」,直接從異動檔案開始印。
