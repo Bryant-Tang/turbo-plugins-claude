@@ -2,6 +2,19 @@
 
 本檔記錄 turbo-plugin-knowledge-placement 的版本變更,格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)。
 
+## [0.3.0](https://github.com/Bryant-Tang/turbo-plugins-claude/compare/turbo-plugin-knowledge-placement--v0.2.1...turbo-plugin-knowledge-placement--v0.3.0) (2026-12-31)
+
+
+### Added
+
+* **knowledge-placement:** 可以用 Codex 與 Grok Build 安裝,判準在那裡寫進 AGENTS.md ([cdcf250](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/cdcf25017765cd9701e4178b411a1b6aa502b7b4))
+
+
+### Documentation
+
+* **knowledge-placement:** 改用 turbo-plugin-multi-environment-db 的新名稱 ([8391256](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/8391256b9fd9f1437fc5e789f567c2c4c2494a94))
+* **knowledge-placement:** 測試註解改用資料庫 plugin 的新名字 ([55357b0](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/55357b0a7e3ce5333150fce0ce7da39f91e2a6ea))
+
 ## [0.2.1](https://github.com/Bryant-Tang/turbo-plugins-claude/compare/turbo-plugin-knowledge-placement--v0.2.0...turbo-plugin-knowledge-placement--v0.2.1) (2026-10-14)
 
 

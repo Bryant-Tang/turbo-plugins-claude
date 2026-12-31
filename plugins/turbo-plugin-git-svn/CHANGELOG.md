@@ -2,6 +2,52 @@
 
 本檔記錄 turbo-plugin-git-svn 的版本變更,格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)。
 
+## [0.10.0](https://github.com/Bryant-Tang/turbo-plugins-claude/compare/turbo-plugin-git-svn--v0.9.5...turbo-plugin-git-svn--v0.10.0) (2026-12-31)
+
+
+### Added
+
+* **git-svn:** Cursor 上的 SVN 寫入確認可以用 AskQuestion 點選 ([4baa55f](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/4baa55f626eddc825ef22dc2ce870a9e4911ddda))
+* **git-svn:** tp-setup 在需要時把專案規範也寫進 AGENTS.md ([d01f45e](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/d01f45e85413ee800c342c00dd244c68e47bb0e5))
+* **git-svn:** 可以在 Cursor 上以個人本機安裝使用 ([c057232](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/c057232322c36f80186d58fe3d17c93cd4f0d619))
+* **git-svn:** 可以用 Codex 安裝 ([164de17](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/164de1729d293656e51e61333d4e61ea610555dc))
+* **git-svn:** 在 Codex 上啟動時告訴 agent plugin 的安裝路徑 ([4c30100](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/4c3010045c317156a39bf721ef46959c97424172))
+* **git-svn:** 新增 Grok Build 市集清單,讓同事能從 GitHub 匯入 git-svn ([e7ce377](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/e7ce3770602f0a872da670ef419c74dc682a417c))
+* **git-svn:** 每支 SKILL 都說明在 Claude Code 以外的 agent 上怎麼執行 ([ed4bd5c](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/ed4bd5c15eabc0e3f3f031cba52a60dc9e88babb))
+
+
+### Fixed
+
+* **git-svn:** Claude Code 的 AskUserQuestion 被略過或關閉時同樣不算同意寫入 SVN ([e16a287](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/e16a287a89d82ce019b9e346189f42146c22dc1f))
+* **git-svn:** Codex 上 hook 還沒被信任時請使用者先信任,不自己推測腳本路徑 ([3d7ef98](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/3d7ef9819d6323ca9ae0e83e961455fcdda94b79))
+* **git-svn:** Codex 上改從 SKILL.md 的路徑推出安裝位置,hook 只當輔助 ([5f27daa](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/5f27daa92137f729a5e82169379322105e15d674))
+* **git-svn:** Codex 在 Windows 上一律用 PowerShell 跑腳本,並說明 sandbox 下要提高權限的步驟 ([fb389f1](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/fb389f1b8e2fc87f12e52c9b807187353a9932a8))
+* **git-svn:** Codex 在 Windows 上改用 PowerShell 與 Git Bash 的完整路徑跑 hook ([29ccc7b](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/29ccc7bb9de56998cfa8be9617b8751d0a0122ab))
+* **git-svn:** Codex 在 Windows 上改由 git 附的 bash 跑 commit 提醒 hook ([6a641d1](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/6a641d1029c3cd0fc4a56f180125175455def299))
+* **git-svn:** Grok Build 市集清單改名,避免跟 Claude Code 那份同名而匯入後看不到 ([01e38d8](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/01e38d8462fff3c6506304af2d2350063be37082))
+* **git-svn:** SVN 寫入前用了提問工具時,只認使用者選了確認那一項 ([45836ee](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/45836ee58d1d830909b38d1f60a90bfe98b3721e))
+* **git-svn:** SVN 寫入前的確認一律用文字列出選項,不用 agent 的提問工具 ([0aaba2f](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/0aaba2fc4d9c5200d4532e8f219e54b60c00b138))
+* **git-svn:** Windows PowerShell 送進 check-ignore 的第一個路徑不再被 BOM 弄壞 ([a277483](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/a277483eb519bf322a755f68d21a292f028b81b2))
+* **git-svn:** 允許用 agent 自己的提問工具問,SVN 寫入只認使用者明確選了確認 ([bfc30de](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/bfc30def2a05b03e3cea4b990ead55a4ba2750f1))
+* **git-svn:** 從 SVN 移除檔案前的確認也只認使用者選了確認那一項 ([4567b2b](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/4567b2becd4cafb415198692f92253fdb4afd071))
+* **git-svn:** 推送數千個檔案時改成批次檢查 ignore 與 binary 標記，並印出各階段進度 ([1adc3a0](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/1adc3a044dd4b063e4f062f2d806178bb2372780)), refs [#228](https://github.com/Bryant-Tang/turbo-plugins-claude/issues/228)
+* **git-svn:** 每個 SVN 寫入前的確認都在 SKILL 內文寫明要停下來等回答 ([f20bda8](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/f20bda820c699b03f19f3ab208a8cbbf31a107c6))
+* **git-svn:** 相容說明補上單一 shell 的執行方式與其他 Claude Code 專用的地方 ([e81fa54](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/e81fa5499021f680b019dad6705185f1161dc5ab))
+
+
+### Changed
+
+* **git-svn:** Get-GitIgnoredPath 移到 Get-UnversionedDirectoryFiles 之後，不再夾在別的函式說明中間 ([e290044](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/e290044bc325c3d1731ee026d48b8ed16559ab55))
+
+
+### Documentation
+
+* **git-svn:** Grok Build 改從 GitHub 匯入安裝,並註明略過提問框的情況還沒實測 ([6daf016](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/6daf016fb0725eb2dd9f8d9218da751cd6b794df))
+* **git-svn:** tp-push-to-svn 說明檔案很多時用背景執行並先告知使用者 ([5206034](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/52060341de4860a97951c458b2a82b14ad22685d))
+* **git-svn:** 改用 turbo-plugin-multi-environment-db 的新名稱 ([264979a](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/264979a12bc76a522b3ce4a546d006d11d086b97))
+* **git-svn:** 相容說明裡提問工具不保證會等的理由,註明 Cursor 的 AskQuestion 是例外 ([0e57292](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/0e57292b7d2151c12196312db79033c1fc2bc34d))
+* **git-svn:** 背景執行說明補上只數行數、1,000 個門檻與結束後再讀輸出 ([c9e4d73](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/c9e4d734355909ab8df6e2874ea701a7d412feea))
+
 ## [0.9.5](https://github.com/Bryant-Tang/turbo-plugins-claude/compare/turbo-plugin-git-svn--v0.9.4...turbo-plugin-git-svn--v0.9.5) (2026-12-14)
 
 

@@ -2,6 +2,13 @@
 
 本檔記錄 turbo-plugin-feedback 的版本變更,格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)。
 
+## [0.2.0](https://github.com/Bryant-Tang/turbo-plugins-claude/compare/turbo-plugin-feedback--v0.1.0...turbo-plugin-feedback--v0.2.0) (2026-12-31)
+
+
+### Added
+
+* **feedback:** 可以用 Codex 與 Grok Build 安裝 ([69b0781](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/69b07816da9c4c89ff76cb08cd0e32dd58135520))
+
 ## [Unreleased]
 
 ## [0.1.0] - 2026-08-14

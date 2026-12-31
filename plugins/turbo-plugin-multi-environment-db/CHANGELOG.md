@@ -2,6 +2,28 @@
 
 本檔記錄 turbo-plugin-multi-environment-db（0.7.4 以前名為 turbo-plugin-three-environment-db）的版本變更,格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)。
 
+## [0.8.0](https://github.com/Bryant-Tang/turbo-plugins-claude/compare/turbo-plugin-multi-environment-db--v0.7.4...turbo-plugin-multi-environment-db--v0.8.0) (2026-12-31)
+
+
+### Added
+
+* **db:** plugin 改名為 turbo-plugin-multi-environment-db ([f18d7e2](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/f18d7e2c05414a3d04afad7a19448cc5d7bfb78a))
+* **db:** tp-dbhub 啟動前檢查哪些資料庫允許寫入 ([0b32378](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/0b323782be9eaa00a470da4335250ace83729e3f))
+* **db:** 支援 Codex 與 Grok Build，含 tp-dbhub MCP server ([614d972](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/614d97249c5e002dba5c20e80eeeb8cfd9f08b40))
+* **db:** 每個資料庫環境可自訂能否查詢、能否寫入與是否為 production ([d4f2ff4](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/d4f2ff486bd7cffb359932b85a0b4e8724d3dcc0))
+
+
+### Fixed
+
+* **db:** dbhub 升到 2.9.0、SQL Server 驅動 mssql 升到 12.7.0 ([0278b2d](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/0278b2d98df43015c99c6a286f4c73e4e9ee0a35)), refs [#218](https://github.com/Bryant-Tang/turbo-plugins-claude/issues/218) [#222](https://github.com/Bryant-Tang/turbo-plugins-claude/issues/222)
+* **db:** 寫入前問確認的那則回覆要列出完整 SQL、環境與 source ([b42d798](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/b42d79810e5d3da3b04369f9ba4655bc65b7661a))
+* **db:** 沒有 CLAUDE_PLUGIN_DATA 時 dbhub 改裝在使用者資料夾，並可從終端機預先安裝 ([deb67dd](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/deb67dd724334d09ab7f28f2e6f4787079f4b711))
+
+
+### Documentation
+
+* **db:** README 說明 confirm 是 skill 規則、啟動器不強制 ([a8a38fd](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/a8a38fdfa1cfa946c4354087f478f4c37cfd428e))
+
 ## [0.7.4](https://github.com/Bryant-Tang/turbo-plugins-claude/compare/turbo-plugin-three-environment-db--v0.7.3...turbo-plugin-three-environment-db--v0.7.4) (2026-11-05)
 
 

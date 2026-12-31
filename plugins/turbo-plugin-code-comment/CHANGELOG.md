@@ -2,6 +2,18 @@
 
 本檔記錄 turbo-plugin-code-comment 的版本變更,格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)。
 
+## [0.2.0](https://github.com/Bryant-Tang/turbo-plugins-claude/compare/turbo-plugin-code-comment--v0.1.1...turbo-plugin-code-comment--v0.2.0) (2026-12-31)
+
+
+### Added
+
+* **code-comment:** 可以用 Codex 與 Grok Build 安裝 ([1be566c](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/1be566ca4325dea0199bfe610c3dff21ceb75aab))
+
+
+### Documentation
+
+* **code-comment:** 改用 turbo-plugin-multi-environment-db 的新名稱 ([899dc8f](https://github.com/Bryant-Tang/turbo-plugins-claude/commit/899dc8fead0e849da5c95cf4b1d9e77a5ef02d0e))
+
 ## [0.1.1](https://github.com/Bryant-Tang/turbo-plugins-claude/compare/turbo-plugin-code-comment--v0.1.0...turbo-plugin-code-comment--v0.1.1) (2026-08-17)
 
 
