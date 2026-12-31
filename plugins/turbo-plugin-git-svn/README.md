@@ -39,6 +39,72 @@ env-free 設計,集中設定於專案根的 `.turbo-plugin/`（與其它 turbo-p
 /plugin install turbo-plugin-git-svn@turbo-plugins-claude
 ```
 
+## 在 Codex 上使用
+
+本 plugin 也能裝在 Codex（CLI 與桌面 App）上，給團隊裡用 Codex 的人用。安裝：
+
+```
+codex plugin marketplace add Bryant-Tang/turbo-plugins-claude
+codex plugin add turbo-plugin-git-svn@turbo-plugins-claude
+```
+
+腳本、測試、SVN 的行為完全相同，差別只在 agent 這一層：
+
+- **呼叫 skill 用 `$`**：`$tp-setup`、`$tp-push-to-svn`（或用 `/skills` 挑選），不是 `/tp-setup`。
+- **`${CLAUDE_PLUGIN_ROOT}` 不會被自動替換。** SKILL 裡的每一條指令都靠它找腳本。Codex 會替換 hook 指令裡的它，
+  但不會替換 SKILL 內文。agent 改從 Codex 列出的 **SKILL.md 路徑往上兩層**推出安裝路徑，並先確認那裡真的有本 plugin
+  的檔案（[`assets/agent-compat.md`](assets/agent-compat.md)）。SessionStart hook 在 Codex 上也會告訴 agent 安裝路徑，
+  但那只是輔助：hook 沒被信任或跑不起來時照樣能用。判斷是不是 Codex 的依據是 Codex 會設 `PLUGIN_ROOT`、Claude Code
+  會設 `CLAUDECODE=1`；Claude Code 的輸出完全不變。
+- **Codex 讀的是 `hooks/codex-hooks.json`**（`.codex-plugin/plugin.json` 指定），Claude Code 讀 `hooks/hooks.json`。
+  兩份內容相同，只差 Codex 那份多了 `commandWindows`：Codex 在 Windows 上用使用者的 shell 跑 hook 指令（通常是
+  PowerShell，沒有時才是 `cmd.exe`），而 PATH 上的 `bash` 通常不是 Git Bash（找不到，或是 WSL 的
+  `System32\bash.exe`）。所以 Windows 上 SessionStart 直接用 PowerShell 跑 `.ps1`，提醒 commit 訊息的 hook 則由
+  PATH 上的 `git` 叫它自己附的 bash（`git -c alias.…="!bash" …`），Git 裝在哪裡都找得到。這兩條都以**不加引號的
+  指令名**開頭：PowerShell 把開頭加引號的路徑當成字串，整行會語法錯誤，也不展開 `%ProgramFiles%`，而 Codex 不會
+  回報這種失敗，hook 就是默默不跑（openai/codex #63830）。改其中一份時兩份要一起改，
+  `tests/unit/codex-hooks.test.sh` 會比對，也會擋開頭加引號或用 `%變數%` 的寫法。
+- **Windows 上一律用 PowerShell 跑 `.ps1`。** Codex 的 Windows sandbox 讓 Git Bash(MSYS2)起不來,症狀是「沒有輸出、
+  exit 1」(openai/codex #15016、#54449)。hook 不在 sandbox 裡跑,所以 commit 提醒仍用 Git 附的 bash;PATH 上
+  沒有 `git` 時那個提醒不會出現,不影響其他功能。
+- **sandbox 會擋寫入。** Codex 預設只允許寫專案資料夾與暫存目錄、專案根的 `.git` 唯讀、網路關閉,所以建立 bridge、
+  準備與送出 SVN commit、從 SVN 拉取這類步驟,agent 要用 Codex 的提高權限方式執行。Codex 的權限核准不取代 SKILL
+  在 SVN 寫入前的確認,兩者都要過。
+- **hook 要先信任才會跑。** Codex 對新裝或更新過的 plugin hook 一律先跳過，直到使用者在 `/hooks`（桌面 App 是
+  Settings > Hooks）信任它；信任綁在腳本內容上，所以 plugin 更新改到 hook 時要重新信任，信任之後要**開新的對話**。
+- **路徑可能有空格**（使用者資料夾名稱）。hook 指令與 agent-compat 規定的指令寫法都把整段路徑加引號，
+  `tests/unit/codex-hooks.test.sh` 會把 plugin 複製到含空格的路徑底下實際跑一遍。
+- **沒有 `AskUserQuestion`。** 每支 SKILL 開頭都指到 [`assets/agent-compat.md`](assets/agent-compat.md)，裡面規定
+  agent 要用一般訊息列出問題、**結束這一輪等使用者回答**，不可以自己替使用者選。會寫入 SVN 的步驟靠的就是這一關，
+  所以在 Codex 上第一次用之前，請先拿測試用的 SVN repo 確認它真的會停下來。
+- **`ExitWorktree` / `ListAgents` / `SendMessage` 是 Claude Code 專用工具**，Codex 上改成把狀況與指令交給使用者處理。
+- **`AGENTS.md`**：Codex 讀 `AGENTS.md` 而不是 `CLAUDE.md`。`/tp-setup` 在 Codex 上，或在專案根已經有 `AGENTS.md`
+  時，會把同一個 base 區塊同時寫進兩個檔案；兩者都沒有時不會新建 `AGENTS.md`。
+- Codex 版的 manifest 是 `.codex-plugin/plugin.json`，版本由 release-please 跟 `.claude-plugin/plugin.json` 一起更新
+  （`release-please-config.json` 的第二筆 `extra-files`）；marketplace 是 repo 根的 `.agents/plugins/marketplace.json`，
+  只列本 plugin。`tests/unit/codex-manifest.test.sh` 確保這幾處沒有斷掉。
+
+## 在 Cursor 上使用
+
+同事用的是 Cursor（現名 Grok Build）免費或個人方案。安裝用「自訂 → 新增市集 → 匯入 GitHub 儲存庫」，或把本資料夾放到
+`~/.cursor/plugins/local/turbo-plugin-git-svn` 再執行 **Developer: Reload Window**（步驟見 repo 根 README）。腳本與 SVN 行為相同，agent 這一層的差異：
+
+- **呼叫 skill 跟 Claude Code 一樣用 `/`**：`/tp-setup`、`/tp-push-to-svn`。
+- **安裝路徑從 SKILL.md 的路徑推出**，規則同 Codex，見 [`assets/agent-compat.md`](assets/agent-compat.md)。
+- **沒有 hook。** `.cursor-plugin/plugin.json` 指到 `hooks/cursor-hooks.json`，內容刻意是空的：Cursor 在 Windows 用
+  PowerShell、其他平台用 sh 跑 hook 指令，而且沒有分平台的寫法，同一條指令無法兩邊都正確；plugin 也已經不靠 hook
+  找腳本。不指定的話 Cursor 會讀 `hooks/hooks.json`，那是 Claude Code 的格式。代價是 Cursor 上沒有 commit 訊息提醒。
+- **Windows 一律用 PowerShell 跑 `.ps1`**，理由同 Codex。
+- **sandbox**：Cursor 預設只允許寫專案資料夾與暫存目錄、網路預設拒絕，寫入 `.git` / SVN 或需要連線的步驟要讓 agent
+  在 sandbox 外執行；這個核准不取代 SVN 寫入前的確認。
+- **確認畫面可以用 Cursor 的 `AskQuestion`**：Codex 的 SVN 寫入確認只能用文字，Cursor（Grok Build）的 `AskQuestion` 實測會
+  等使用者點選，所以允許用它；只有使用者選了確認那一項才算同意，略過、關閉或「continue with the information you
+  already have」都不寫入 SVN。模型沒有這個工具時，同 Codex 用文字問完就結束這一輪。
+  **尚未實測：按略過或關掉提問框的情況。** 在確認之前，請直接點選項回答，不要略過或關掉提問框。
+- **電腦上也裝了 Claude Code 版的話，skill 清單會出現兩份**（`cache/turbo-plugins-claude/...` 是 Claude Code 裝的、
+  `local/...` 是這份），要選 `local/...` 那份。
+- Cursor 版 manifest 的版本由 release-please 第三筆 `extra-files` 一起更新；`tests/unit/codex-manifest.test.sh` 守住接線。
+
 ## Worktree 模型（git ↔ SVN 橋接）
 
 `turbo-plugin-git-svn` 透過多個 git worktree 把 SVN 橋接職責拆開，全部收進主 worktree 內的 `.turbo-plugin/worktrees/`（整個 gitignored，於首次 `git worktree add` 前就先寫入 ignore 規則）：

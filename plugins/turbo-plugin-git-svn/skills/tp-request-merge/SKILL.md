@@ -8,6 +8,8 @@ allowed-tools: Bash, Read, AskUserQuestion, ListAgents, SendMessage
 
 # tp-request-merge
 
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問。安裝路徑就是本檔往上兩層的目錄。
+
 ## Purpose
 
 在**沒有 git remote** 的專案裡補上 PR 那一關。

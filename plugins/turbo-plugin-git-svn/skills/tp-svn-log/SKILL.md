@@ -8,6 +8,8 @@ allowed-tools: Bash, Read
 
 # tp-svn-log
 
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問。安裝路徑就是本檔往上兩層的目錄。
+
 ## Purpose
 
 對指定 `remote-<branch>` worktree 跑 `svn log --xml`,腳本自己解析 XML 再格式化為純文字輸出。`--xml` 確保 svn 永遠以 UTF-8 emit 輸出(不看 console codepage),避免中文 commit message 在 zh-TW Windows 變 `?` 亂碼。

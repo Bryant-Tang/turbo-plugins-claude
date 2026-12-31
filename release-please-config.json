@@ -33,7 +33,9 @@
     "plugins/turbo-plugin-git-svn": {
       "component": "turbo-plugin-git-svn",
       "extra-files": [
-        { "type": "json", "path": ".claude-plugin/plugin.json", "jsonpath": "$.version" }
+        { "type": "json", "path": ".claude-plugin/plugin.json", "jsonpath": "$.version" },
+        { "type": "json", "path": ".codex-plugin/plugin.json", "jsonpath": "$.version" },
+        { "type": "json", "path": ".cursor-plugin/plugin.json", "jsonpath": "$.version" }
       ]
     },
     "plugins/turbo-plugin-three-environment-db": {
