@@ -2,7 +2,7 @@
 
 Some Claude plugins that handle a .NET Framework Web + git↔SVN bridged dev process.
 
-turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝你需要的那塊：
+turbo-plugins 收納五個正交、各自獨立安裝的 plugin。只裝你需要的那塊：
 （第六個 `turbo-plugin-feedback` 是共用件，下面每一個都相依它，會自動一起裝上。）
 
 | Plugin | 用途 | 需要 setup? |
@@ -59,14 +59,14 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
 1. 加入 marketplace
     - 在 Claude Code 聊天視窗使用 `/plugin`
       1. 選擇 `Marketplaces` → `+ Add Marketplace`
-      1. 輸入 `https://github.com/Bryant-Tang/turbo-plugins-claude.git`
+      1. 輸入 `https://github.com/Bryant-Tang/turbo-plugins.git`
     - 或手動編輯 `.claude/settings.json`
       ```json
       "extraKnownMarketplaces": {
-        "turbo-plugins-claude": {
+        "turbo-plugins": {
           "source": {
             "source": "git",
-            "url": "https://github.com/Bryant-Tang/turbo-plugins-claude.git"
+            "url": "https://github.com/Bryant-Tang/turbo-plugins.git"
           }
         }
       }
@@ -74,11 +74,11 @@ turbo-plugins-claude 收納五個正交、各自獨立安裝的 plugin。只裝�
 2. 安裝需要的 plugin（在 `/plugin` 內搜尋下列名稱，選擇 scope 後安裝；或在 `enabledPlugins` 加對應條目）
       ```json
       "enabledPlugins": {
-        "turbo-plugin-git-svn@turbo-plugins-claude": true,
-        "turbo-plugin-dotnet-framework@turbo-plugins-claude": true,
-        "turbo-plugin-three-environment-db@turbo-plugins-claude": true,
-        "turbo-plugin-code-comment@turbo-plugins-claude": true,
-        "turbo-plugin-knowledge-placement@turbo-plugins-claude": true
+        "turbo-plugin-git-svn@turbo-plugins": true,
+        "turbo-plugin-dotnet-framework@turbo-plugins": true,
+        "turbo-plugin-three-environment-db@turbo-plugins": true,
+        "turbo-plugin-code-comment@turbo-plugins": true,
+        "turbo-plugin-knowledge-placement@turbo-plugins": true
       }
       ```
       `turbo-plugin-feedback` **不用列**——上面每一個都相依它，安裝時會自動帶上並一起啟用。
@@ -129,10 +129,13 @@ cp -R ~/turbo-plugins-claude/plugins/turbo-plugin-git-svn ~/.cursor/plugins/loca
 ## 更新
 
 1. 在 Claude Code 聊天視窗使用 `/plugin`
-1. 選擇 `Marketplaces` → `turbo-plugins-claude` → `Update marketplace`
+1. 選擇 `Marketplaces` → `turbo-plugins` → `Update marketplace`
 1. 選擇 `Installed`，對要更新的 plugin 選 `Update now`
 
 > plugin 更新依**版本號**（非 git commit）。每個 plugin 各自獨立版本化。
+
+> **從 `turbo-plugins-claude` 升級**：repo 與 marketplace 都已改名為 `turbo-plugins`，舊的安裝要移除後重新加入一次，
+> 步驟見 [docs/upgrade-to-turbo-plugins.md](docs/upgrade-to-turbo-plugins.md)。
 
 ## 發版（維護者）
 

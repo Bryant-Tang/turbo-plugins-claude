@@ -1,6 +1,6 @@
 # turbo-plugin-git-svn
 
-git↔SVN bridge 本機開發工具集（setup + SVN bridge）。turbo-plugins-claude marketplace 的獨立 plugin。
+git↔SVN bridge 本機開發工具集（setup + SVN bridge）。turbo-plugins marketplace 的獨立 plugin。
 
 env-free 設計,集中設定於專案根的 `.turbo-plugin/`（與其它 turbo-plugin 共用）。
 
@@ -35,8 +35,8 @@ env-free 設計,集中設定於專案根的 `.turbo-plugin/`（與其它 turbo-p
 ## 安裝
 
 ```
-/plugin marketplace add <owner>/turbo-plugins-claude
-/plugin install turbo-plugin-git-svn@turbo-plugins-claude
+/plugin marketplace add Bryant-Tang/turbo-plugins
+/plugin install turbo-plugin-git-svn@turbo-plugins
 ```
 
 ## 在 Codex 上使用
