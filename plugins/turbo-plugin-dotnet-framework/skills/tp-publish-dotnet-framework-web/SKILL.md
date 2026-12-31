@@ -8,6 +8,8 @@ allowed-tools: Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion
 
 # tp-publish-dotnet-framework-web
 
+> **不是在 Claude Code 上執行?** 先讀 `${CLAUDE_PLUGIN_ROOT}/assets/agent-compat.md`(例如 Codex、Grok Build):裡面說明 `${CLAUDE_PLUGIN_ROOT}` 要換成什麼、`AskUserQuestion` 沒有時怎麼問、哪些步驟要在 sandbox 外執行。安裝路徑就是本檔往上兩層的目錄;本 plugin 的名稱是 `turbo-plugin-dotnet-framework`。
+
 ## Purpose
 
 給 agent 用的 VS 2022「Publish」。你(agent)判斷要發佈哪個 `.csproj` 與哪個 `.pubxml` profile,把
@@ -94,6 +96,7 @@ publish **成功後**,讀並遵循 `${CLAUDE_PLUGIN_ROOT}/assets/memory-save-bac
   - Windows + 無 Git Bash → 用 **PowerShell 工具**跑 `.ps1`。
   - Linux / macOS → 用 **Bash 工具**跑 `.sh`。
   Git Bash 偵測:依序檢查 `C:\Program Files\Git\bin\bash.exe`、`C:\Program Files (x86)\Git\bin\bash.exe`;都不存在再用 `where.exe bash`,但**排除** `System32\bash.exe`(那是 WSL,不是 Git Bash)。
+  **在 Codex、Grok Build 上**:Windows 一律用 PowerShell 跑 `.ps1`,不經過 Git Bash(理由見 `assets/agent-compat.md`;`.sh` 本來也只是轉呼叫 `.ps1`)。本 SKILL 會建置、還原套件(要連網),並寫到 pubxml 指定的發佈目錄(常在專案外),在 sandbox 裡會失敗,**一律在 sandbox 外執行**。TRUST_REQUIRED 那一問只有使用者明確選了允許才算。
 - **TRUST_REQUIRED 處理**: 若 script stdout 含 `TRUST_REQUIRED hash=<h> install_command=<cmd> build_command=<cmd>`,用 `AskUserQuestion` 顯示實際指令並詢問:「即將執行以下 frontend 指令,確認允許?`install: <cmd>` / `build: <cmd>`」。使用者選 Yes → **附加**一筆到 script 緊接著印出的 `TRUST_FILE <絕對路徑>` 那個檔,再重新呼叫 script。**是附加,不是覆蓋**——一個 repo 裡每個有前端的專案各有一筆,覆蓋掉別人那筆會讓那個專案下次被重問。格式(`<g>` 是 script 印的 `TRUST_GROUP` 值,單一 `[frontend]` 時是空字串):
 
   ```toml
