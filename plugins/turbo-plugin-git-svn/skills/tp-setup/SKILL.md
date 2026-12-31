@@ -461,10 +461,9 @@ setup 之後、第一次 push 之前最該處理、也最容易被漏掉的一�
 - `git check-ignore` 對 `*.example.local.*` 範本回非零(**不**被忽略),對真正的 `*.local.*` 回零(被忽略)。
 - `CLAUDE.md` 含 `base` 標記區塊,且區塊開頭有「這中間由 turbo-plugin 產生、重跑會整段取代」那段自我說明。
 - 符合上面「也要寫進 `AGENTS.md`」的情況時,`AGENTS.md` 含同一個 `base` 標記區塊,而且只有一組。
-- **base 區塊裡沒有「這件事該寫在哪」那張表**——它屬於 `turbo-plugin-knowledge-placement`,由該 plugin
-  自己的標記區塊維護。這裡出現一份就是兩個來源,而其中一個永遠不會被更新。
+- **base 區塊裡沒有「這件事該寫在哪」那類判準**——文件方法是各專案自己的事,tp-setup 不替專案決定。
 - 專案根若存在未被追蹤的 `TODO.md`,**使用者已被明確告知它不再被 base 區塊忽略**,以及可以怎麼處理
-  (自己在標記外加 ignore,或把內容搬進記憶並用 `/tp-export-handover` 交接)。
+  (自己在標記外加 ignore,或長期內容改寫進版控文件、現況搬進記憶)。
 - Case (a)/(b):`git branch -a` 含 `remote-svn/main`,`git worktree list` 含 `.turbo-plugin/worktrees/remote-svn-main`,
   該 worktree 內含 `.svn/`;**腳本後置的 base 骨架已 commit**,故主 worktree `git status --porcelain` 乾淨。
 - Case (a):`git rev-parse --abbrev-ref HEAD` = `main`;`git config user.name`/`user.email` 皆非空;

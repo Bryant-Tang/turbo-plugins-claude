@@ -28,8 +28,8 @@ env-free 設計,集中設定於專案根的 `.turbo-plugin/`（與其它 turbo-p
   > 那是 win32svn,2015 年最後發佈、停在 1.8.15。
 - `tp-setup` 會建立 `.turbo-plugin/` 並寫入 `config.toml`(+ `CLAUDE.md` base 區塊 + `.gitignore` base 區塊);machine-specific 偏好寫進 gitignored `config.local.toml`。
   - **注入的區塊用 `# >>> turbo-plugin:<concern> >>>` / `<!-- turbo-plugin:begin ... -->` 標記包夾,重跑 setup 會把標記之間的內容整段換掉。** 不要往裡面加自己的東西(區塊開頭也會這樣寫給你看);要加規範就寫在標記外面。
-  - **`CLAUDE.md` base 區塊只留「不得提交僅限本機之物」這條硬規則。** 「這件事該寫在哪」的判準與 `TODO.md` 骨架已經移出去,由獨立的 [`turbo-plugin-knowledge-placement`](../turbo-plugin-knowledge-placement/README.md) 維護自己的標記區塊——這裡只留**結構**,不留**主張**:用了 git↔SVN 橋接不代表就得接受某一套文件方法。要那套判準就自己裝那個 plugin(沒有任何 plugin 相依它)。
-  - **既有專案重跑 setup 會有一個有後果的變化**:base ignore 區塊不再含 `/TODO.md`,所以原本被忽略的 `TODO.md` 從此會出現在 `git status` 裡。`tp-setup` 偵測到這種情況會明講,並讓你選擇「自己在標記外加一行 ignore」或「把內容搬進記憶、交接時用 `/tp-export-handover` 匯出」。**它不會替你決定,也不會默默把那一行留著。**
+  - **`CLAUDE.md` base 區塊只留「不得提交僅限本機之物」這條硬規則。** 「這件事該寫在哪」的判準與 `TODO.md` 骨架已經移出去——這裡只留**結構**,不留**主張**:文件方法是各專案自己的事,用了 git↔SVN 橋接不代表就得接受某一套。
+  - **既有專案重跑 setup 會有一個有後果的變化**:base ignore 區塊不再含 `/TODO.md`,所以原本被忽略的 `TODO.md` 從此會出現在 `git status` 裡。`tp-setup` 偵測到這種情況會明講,並讓你選擇「自己在標記外加一行 ignore」或「長期內容改寫進版控文件、現況搬進記憶」。**它不會替你決定,也不會默默把那一行留著。**
 - case (a)(新建)/(b)(接管現有 git+SVN)的 git↔SVN bridge bootstrap 由固定腳本 `Initialize-GitSvnBridge`(`.ps1` / `.sh`)承接(空 main 先行 → orphan bridge + `svn checkout` → 固定 `svn:ignore=.git` → `git merge --allow-unrelated-histories` 進當前分支),agent 只留收 SVN URL / 收 git 身分 / 確認;base 骨架在腳本成功後才疊上。
 
 ## 安裝
@@ -372,7 +372,7 @@ diffstat、bridge 的差異清單，以及 SKILL 裡那幾條「Source:」指令
 
 ## 與其它 turbo-plugin 的關係
 
-與 `turbo-plugin-dotnet-framework`、`turbo-plugin-multi-environment-db`、`turbo-plugin-code-comment` 三者正交、各自獨立安裝。只需要哪塊就裝哪塊（`tp-setup` 目前隨本 plugin 一起發佈）。
+與 `turbo-plugin-dotnet-framework`、`turbo-plugin-multi-environment-db` 兩者正交、各自獨立安裝。只需要哪塊就裝哪塊（`tp-setup` 目前隨本 plugin 一起發佈）。
 
 **相依 `turbo-plugin-feedback`**（安裝時自動一起裝上，不必自己裝）：它只有一個 skill `/tp-report-issue`，
 用途是把你遇到的 turbo-plugin bug 或沉默失敗整理成 issue 送出，含**送進 public repo 前的消毒規則**。
