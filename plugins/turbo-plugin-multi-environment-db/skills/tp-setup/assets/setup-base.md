@@ -92,8 +92,7 @@ SKILL 文件裡,而打開 `CLAUDE.md` 的人看到的只有一對 HTML 註解—
      本機現況,一次 `git add -A` 就會把那些推進版控——那正是硬規則禁止的事。所以**取代區塊之後,
      若專案根存在一個未被追蹤的 `TODO.md`,必須明確告訴使用者**,並給兩條路:
      - 想繼續用那個檔:請他在標記**外面**自己加一行 `/TODO.md`(標記內的會被下次重跑洗掉)。
-     - 想改用新的落點:內容搬進 agent 記憶,交接時用 `turbo-plugin-knowledge-placement` 的
-       `/tp-export-handover` 匯出。判準見該 plugin。
+     - 不再用那個檔:長期成立的內容改寫成進版控的文件,只有現在成立的內容搬進 agent 記憶。
      **不要自己決定要哪一條,也不要默默把那一行留著。**
    - **為什麼要標記**(issue #65):這塊原本只有一行 `# turbo-plugin` 開頭、沒有結束標記,規則又是整塊
      層級的「已存在不覆寫」,所以**既有專案重跑 setup 永遠拿不到後續新增的規則**。`.claude/worktrees/`
@@ -133,14 +132,13 @@ SKILL 文件裡,而打開 `CLAUDE.md` 的人看到的只有一對 HTML 註解—
 4. **專案根 `CLAUDE.md`** — 確保含 turbo-plugin base 區塊(目前內容只有一項:「不得提交僅限本機之物」
    這條硬規則)。
 
-   > **「這件事該寫在哪」的四格判準已經不在這裡。** 它連同 `TODO.md` 一起移到獨立的
-   > `turbo-plugin-knowledge-placement`,由它自己的 `/tp-knowledge-placement-setup` 注入另一個標記
-   > 區塊。這裡只留**結構**(ignore 規則、硬規則),不留**主張**——用了 git↔SVN 橋接不代表就得接受
-   > 某一套文件方法。兩個 plugin 都裝時,`CLAUDE.md` 會有兩個各自獨立的標記區塊,各自的 setup
-   > 重跑時只取代自己那塊,不會互相覆寫。
+   > **「這件事該寫在哪」這類判準不放在這裡。** 這裡只留**結構**(ignore 規則、硬規則),不留**主張**
+   > ——文件方法是各專案自己的事(曾經由 `turbo-plugin-knowledge-placement` 提供,已停用)。
+   > `CLAUDE.md` 裡若還有那個 plugin 留下的 `knowledge-placement` 標記區塊,那是**不同的標記名**,
+   > 不要動它,也不要把它併進 base 區塊。
    >
-   > **不要在這裡順手把那張表加回來。** 加的當下不會有任何錯誤,但從此同一份判準會有兩個來源,
-   > 而其中一個永遠不會被更新。
+   > **不要在這裡順手把那類判準加回來。** 加的當下不會有任何錯誤,但從此每個專案都被迫接受同一套
+   > 文件方法,而那正是停用那個 plugin 的理由。
 
    注入內容(複製
    `${CLAUDE_PLUGIN_ROOT}/skills/tp-setup/assets/claudemd-base-snippet.md`)用 `<!-- turbo-plugin:begin base -->`

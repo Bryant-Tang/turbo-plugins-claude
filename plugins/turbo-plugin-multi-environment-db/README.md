@@ -261,7 +261,7 @@ Codex 與 Grok Build 見下方「在 Codex 與 Grok Build 上使用」。
 
 ## 與其它 turbo-plugin 的關係
 
-與 `turbo-plugin-git-svn`、`turbo-plugin-dotnet-framework`、`turbo-plugin-code-comment` 三者正交、各自獨立安裝。只需要哪塊就裝哪塊。
+與 `turbo-plugin-git-svn`、`turbo-plugin-dotnet-framework` 兩者正交、各自獨立安裝。只需要哪塊就裝哪塊。
 
 **相依 `turbo-plugin-feedback`**（安裝時自動一起裝上，不必自己裝）：它只有一個 skill `/tp-report-issue`，
 用途是把你遇到的 turbo-plugin bug 或沉默失敗整理成 issue 送出，含**送進 public repo 前的消毒規則**。

@@ -54,7 +54,7 @@ shared_specs=(
   "scripts/lib/ps1-delegate.sh|turbo-plugin-git-svn turbo-plugin-dotnet-framework"
   "skills/tp-setup/assets/setup-base.md|turbo-plugin-git-svn turbo-plugin-multi-environment-db"
   "skills/tp-setup/assets/claudemd-base-snippet.md|turbo-plugin-git-svn turbo-plugin-multi-environment-db"
-  "tests/lib/shunit2|turbo-plugin-git-svn turbo-plugin-dotnet-framework turbo-plugin-code-comment turbo-plugin-multi-environment-db turbo-plugin-feedback turbo-plugin-knowledge-placement"
+  "tests/lib/shunit2|turbo-plugin-git-svn turbo-plugin-dotnet-framework turbo-plugin-multi-environment-db turbo-plugin-feedback"
 )
 
 # Copies that do NOT live under plugins/<name>/, which the spec format above cannot express.
@@ -66,7 +66,6 @@ shared_specs=(
 extra_copy_specs=(
   "tools/tests/lib/shunit2|plugins/turbo-plugin-git-svn/tests/lib/shunit2"
   "plugins/turbo-plugin-feedback/assets/agent-compat.md|plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md"
-  "plugins/turbo-plugin-knowledge-placement/assets/agent-compat.md|plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md"
   "plugins/turbo-plugin-multi-environment-db/assets/agent-compat.md|plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md"
 )
 

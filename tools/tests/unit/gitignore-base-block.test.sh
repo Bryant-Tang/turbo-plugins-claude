@@ -113,8 +113,7 @@ test_claude_worktrees_directory_is_ignored() {
 # slot lived in a project-root TODO.md. That slot is gone: it had no tool support at all (git
 # ignores the file, an isolated working copy carries it IN but never back OUT, and two copies that
 # each added a line cannot be merged by anything). Current-only knowledge now lives in agent
-# memory, and turbo-plugin-knowledge-placement's /tp-export-handover is what makes it survive a
-# handover.
+# memory.
 #
 # This is the assertion in the OPPOSITE direction, and it earns its place: nothing else would
 # notice the line being quietly reinstated. Re-adding it would silently start hiding a file that

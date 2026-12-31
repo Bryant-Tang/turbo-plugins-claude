@@ -45,7 +45,7 @@ agent 從 plugin 內部原本**查不到**該往哪回報,也不知道回報前�
 ## 在 Codex 與 Grok Build 上使用
 
 本 plugin 也能裝在 Codex（CLI 與桌面 App）與 Grok Build（原 Cursor，個人本機安裝）上。安裝方式見 repo 根 README 的「用 Codex 安裝」與「用 Grok Build（Cursor）安裝」。
-差別在 agent 這一層，細節寫在 [`assets/agent-compat.md`](assets/agent-compat.md)（與 dotnet-framework、knowledge-placement 共用、逐字相同的一份）：
+差別在 agent 這一層，細節寫在 [`assets/agent-compat.md`](assets/agent-compat.md)（與 dotnet-framework、multi-environment-db 共用、逐字相同的一份）：
 
 - **要自己裝**：這兩個 agent 沒有 plugin 相依機制，裝其他 turbo-plugin 不會帶上本 plugin。
 - **`gh` 要在 sandbox 外執行**：查重複與送出都要連網，而 sandbox 預設不能連網。`gh` 要先裝好並登入。
@@ -54,7 +54,7 @@ agent 從 plugin 內部原本**查不到**該往哪回報,也不知道回報前�
 
 ## 測試
 
-純 skill、無 script,所以測試套件探索到零個測試檔即通過(與 `turbo-plugin-code-comment` 相同):
+純 skill、無 script,所以測試套件探索到零個測試檔即通過:
 `tests/Invoke-ScriptTests.ps1` / `tests/invoke-script-tests.sh`。
 
 ## License

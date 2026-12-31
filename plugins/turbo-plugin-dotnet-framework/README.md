@@ -150,7 +150,7 @@ target**(糾錯閘:讓你確認操作的是不是對的專案);選擇若與記�
 
 ## 與其它 turbo-plugin 的關係
 
-與 `turbo-plugin-git-svn`、`turbo-plugin-multi-environment-db`、`turbo-plugin-code-comment` 三者正交、各自獨立安裝。只需要哪塊就裝哪塊。
+與 `turbo-plugin-git-svn`、`turbo-plugin-multi-environment-db` 兩者正交、各自獨立安裝。只需要哪塊就裝哪塊。
 
 **相依 `turbo-plugin-feedback`**（安裝時自動一起裝上，不必自己裝）：它只有一個 skill `/tp-report-issue`，
 用途是把你遇到的 turbo-plugin bug 或沉默失敗整理成 issue 送出，含**送進 public repo 前的消毒規則**。
@@ -159,7 +159,7 @@ target**(糾錯閘:讓你確認操作的是不是對的專案);選擇若與記�
 ## 在 Codex 與 Grok Build 上使用
 
 本 plugin 也能裝在 Codex（CLI 與桌面 App）與 Grok Build（原 Cursor，個人本機安裝）上。安裝方式見 repo 根 README 的「用 Codex 安裝」與「用 Grok Build（Cursor）安裝」。
-腳本與行為相同，差別只在 agent 這一層，細節寫在 [`assets/agent-compat.md`](assets/agent-compat.md)（與 feedback、knowledge-placement 共用、逐字相同的一份）：
+腳本與行為相同，差別只在 agent 這一層，細節寫在 [`assets/agent-compat.md`](assets/agent-compat.md)（與 feedback、multi-environment-db 共用、逐字相同的一份）：
 
 - **呼叫 skill**：Codex 用 `$tp-build-dotnet-framework`（或 `/skills`），Grok Build 與 Claude Code 一樣用 `/`。
 - **安裝路徑從 SKILL.md 的路徑推出**：`${CLAUDE_PLUGIN_ROOT}` 在這兩個 agent 上不會被替換。沒有 hook。

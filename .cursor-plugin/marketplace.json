@@ -18,16 +18,6 @@
       "description": ".NET Framework 本機開發雜務:build / run / stop / publish / cleanup-orphan-iis(IIS Express + MSBuild)。Web 與主控台專案皆可,依 <OutputType> 分派。env-free 設計,集中設定於 .turbo-plugin/;不需要 setup 指令,設定用到才建。"
     },
     {
-      "name": "turbo-plugin-code-comment",
-      "source": "./plugins/turbo-plugin-code-comment",
-      "description": "C# 與 JavaScript / TypeScript 的註解撰寫慣例 skill 集（tp-csharp-comment / tp-js-comment）。純 skill，無需 setup。"
-    },
-    {
-      "name": "turbo-plugin-knowledge-placement",
-      "source": "./plugins/turbo-plugin-knowledge-placement",
-      "description": "「這件事該寫在哪」的判準與交接機制（tp-knowledge-placement-setup / tp-export-handover）:把規範、現況與待辦分派到 CLAUDE.md / docs/ / agent 記憶，並在交接時把記憶匯出成一份可讀的檔案。純 skill，刻意不被任何 plugin 相依。"
-    },
-    {
       "name": "turbo-plugin-feedback",
       "source": "./plugins/turbo-plugin-feedback",
       "description": "把 turbo-plugin 的 bug / 沉默失敗 / 功能缺口回報成 GitHub issue 的 skill（tp-report-issue），含 public repo 的消毒規則。純 skill；Grok Build 沒有 plugin 相依機制，要另外安裝。"

@@ -296,6 +296,10 @@ check,而兩種讀法都是錯的。
   再照常使用各 plugin;**不要**再做支撐「一個資料夾底下並排放多個獨立 repo」的 plugin 或功能。
   `turbo-plugin-multi-repo-workspace` 就是那個形狀,已經移除(issue #120;理由見上方 hook 那段)。
   對使用者的說明寫在根 `README.md` 的「多個專案：請用 mono repo」。
+- **不做非功能性慣例的 plugin**:註解寫法、規則與文件該放哪裡這類慣例,跟各專案自己的習慣綁得很緊,交給
+  各專案用自己的 skill、`CLAUDE.md`/`AGENTS.md` 或其他機制處理。`turbo-plugin-code-comment` 與
+  `turbo-plugin-knowledge-placement` 就是這個形狀,已經停用並移除(issue #235、#236)。對使用者的說明與移除步驟
+  寫在根 `README.md` 的「已停用」一節。
 
 ## Marketplace Manifest
 

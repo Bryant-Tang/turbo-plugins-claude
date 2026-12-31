@@ -53,7 +53,7 @@ $sharedSpecs = @(
     @{ Rel = 'scripts/lib/ps1-delegate.sh';                     Plugins = @('turbo-plugin-git-svn', 'turbo-plugin-dotnet-framework') },
     @{ Rel = 'skills/tp-setup/assets/setup-base.md';            Plugins = @('turbo-plugin-git-svn', 'turbo-plugin-multi-environment-db') },
     @{ Rel = 'skills/tp-setup/assets/claudemd-base-snippet.md'; Plugins = @('turbo-plugin-git-svn', 'turbo-plugin-multi-environment-db') },
-    @{ Rel = 'tests/lib/shunit2';                               Plugins = @('turbo-plugin-git-svn', 'turbo-plugin-dotnet-framework', 'turbo-plugin-code-comment', 'turbo-plugin-multi-environment-db', 'turbo-plugin-feedback', 'turbo-plugin-knowledge-placement') }
+    @{ Rel = 'tests/lib/shunit2';                               Plugins = @('turbo-plugin-git-svn', 'turbo-plugin-dotnet-framework', 'turbo-plugin-multi-environment-db', 'turbo-plugin-feedback') }
 )
 
 # Copies that do NOT live under plugins/<name>/, which the spec format above cannot express.
@@ -61,7 +61,6 @@ $sharedSpecs = @(
 $extraCopySpecs = @(
     @{ Copy = 'tools/tests/lib/shunit2'; Canonical = 'plugins/turbo-plugin-git-svn/tests/lib/shunit2' }
     @{ Copy = 'plugins/turbo-plugin-feedback/assets/agent-compat.md'; Canonical = 'plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md' }
-    @{ Copy = 'plugins/turbo-plugin-knowledge-placement/assets/agent-compat.md'; Canonical = 'plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md' }
     @{ Copy = 'plugins/turbo-plugin-multi-environment-db/assets/agent-compat.md'; Canonical = 'plugins/turbo-plugin-dotnet-framework/assets/agent-compat.md' }
 )
 
