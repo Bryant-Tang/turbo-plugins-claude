@@ -117,9 +117,14 @@ const DATA_FROM_ENV = Boolean(process.env[DATA_ENV]);
 const DATA_ROOT = path.resolve(process.env[DATA_ENV] ||
     path.join(fallbackCacheRoot(), `turbo-plugin-multi-environment-db-${currentUserName()}`));
 
+// Windows: <home>\AppData\Local, built from the home directory rather than read from LOCALAPPDATA,
+// because an agent may not pass that variable down to the MCP server while a terminal does -- and
+// the two must agree. Elsewhere XDG_CACHE_HOME, but only an absolute one (the XDG rule): a relative
+// one would resolve against each process's own working directory.
 function fallbackCacheRoot() {
     if (process.platform === 'win32') return path.join(os.homedir(), 'AppData', 'Local');
-    return process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache');
+    const xdg = process.env.XDG_CACHE_HOME;
+    return xdg && path.isAbsolute(xdg) ? xdg : path.join(os.homedir(), '.cache');
 }
 const DBHUB_BASE = path.join(DATA_ROOT, 'dbhub');
 const DBHUB_VERSION = DBHUB_SPEC.slice(DBHUB_SPEC.lastIndexOf('@') + 1);

@@ -279,5 +279,19 @@ test_install_from_a_terminal_is_used_by_the_next_start() {
     grep -q '^FAKE-DBHUB ' "$WS/out"; assertTrue 'and runs dbhub' $?
 }
 
+# A relative XDG_CACHE_HOME is ignored [XDG rule]: it would resolve against each process's own
+# working directory, so a terminal and the agent would install to different places.
+test_relative_xdg_cache_home_is_ignored() {
+    if [ "$(uname -s 2>/dev/null | cut -c1-5)" != 'Linux' ] && [ "$(uname -s)" != 'Darwin' ]; then
+        startSkipping
+    fi
+    unset CLAUDE_PLUGIN_DATA
+    mkdir -p "$WS/home"
+    (cd "$WS" && HOME="$WS/home" XDG_CACHE_HOME="rel-cache" node "$SCRIPT_UNDER_TEST" "$WS" </dev/null >"$WS/out" 2>"$WS/err")
+    grep -q '^FAKE-DBHUB ' "$WS/out"; assertTrue 'installed and ran' $?
+    [ -e "$WS/rel-cache" ]; assertFalse 'nothing under the relative path' $?
+    ls -d "$WS/home/.cache"/turbo-plugin-multi-environment-db-* >/dev/null 2>&1; assertTrue 'installed under ~/.cache' $?
+}
+
 # shellcheck disable=SC1090
 . "$SHUNIT2"

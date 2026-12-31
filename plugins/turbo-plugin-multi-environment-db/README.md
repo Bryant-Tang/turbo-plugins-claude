@@ -286,7 +286,8 @@ repo 根 README 的「用 Codex 安裝」與「用 Grok Build（Cursor）安裝�
   Codex 的 `<本 plugin>` 在 `~/.codex/plugins/cache/<市集>/turbo-plugin-multi-environment-db/<版本>/`。
   升級 dbhub 版本後要再做一次。
 - **dbhub 裝在使用者資料夾底下的快取位置**：這兩個 agent 不提供 `CLAUDE_PLUGIN_DATA`，所以 dbhub 裝在
-  `turbo-plugin-multi-environment-db-<使用者名稱>/`（Windows 在 `%LOCALAPPDATA%` 底下）。
+  `turbo-plugin-multi-environment-db-<使用者名稱>/`（Windows 在 `%LOCALAPPDATA%` 底下）。之前版本裝在系統暫存資料夾的那份
+  不會再用到，可以直接刪掉，不刪也沒關係。
 - **沒有 SessionStart 提醒**：缺 Node.js 或 peer worktree 缺 `dbhub.local.toml` 時不會在開對話時提醒，由 `tp-setup` 檢查。
 - **寫入確認一律用一般訊息問**，只認你明確選了確認那一項（見 `tp-db-management` 的「寫入」）。
 - **`turbo-plugin-feedback` 要另外裝**：這兩個 agent 沒有 plugin 相依機制。
